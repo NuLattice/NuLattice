@@ -321,7 +321,7 @@ def t2_H2_dense_part1(H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh):
 
     d2 = jnp.einsum("bkcj, acik -> abij", v_phph, t2)
     d2 = cond_sharding_constraint(d2, shard_pphh)
-    H2 = add_AB_IJ(H2, d2)
+    H2 = add_AB_IJ(H2, -d2)
 
     d3 = jnp.einsum("bkij, ak -> abij", v_phhh, t1)
     d3 = cond_sharding_constraint(d3, shard_pphh)
