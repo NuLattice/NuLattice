@@ -22,9 +22,13 @@ slowly (O16 L=2, mixing 0.5, max_diis 4: error 1.4e-5).
 
 ### 1. Tests against `_reference`
 
+**COMPLETED**
+
 Regression case above (|E − E*| < 1e-6), `eps_t` keyword and default,
 `ccs=True` and default-parameter results unchanged on He4 L=2.
 
 ### 2. Mirror the upstream commit
+
+**COMPLETED**
 
 Apply the upstream commit unchanged to `_reference` and to the numpy copy.
