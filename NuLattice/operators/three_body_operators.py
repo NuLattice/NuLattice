@@ -164,6 +164,7 @@ def sparse_to_list_3body(sparse_int, myL, spin=2, isospin=2):
         e = ((j - d) // dim) % dim
         f = (((j - d) // dim) - e) // dim
         ret.append([a, b, c, d, e, f, v])
+    return ret
 
 def change_lat_3body(inter, origL, newL, spin=2, isospin=2):
     """
