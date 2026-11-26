@@ -86,12 +86,11 @@ def get_all_interactions(part, hole, mycontact, dtype=None):
     nstat = pnum + hnum
     
     all_indices = np.array(mycontact.indices, dtype=np.int32)
-    max_idx = np.max(all_indices)
-    
-    is_p = np.zeros(max_idx + 1, dtype=bool)
+
+    is_p = np.zeros(nstat, dtype=bool)
     is_p[part] = True
     
-    local_map = np.zeros(max_idx + 1, dtype=np.int32)
+    local_map = np.zeros(nstat, dtype=np.int32)
     local_map[part] = np.arange(pnum)
     local_map[hole] = np.arange(hnum)
 
