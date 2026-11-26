@@ -1,9 +1,9 @@
 """
 Provides functions for all of the coupled cluster diagrams
 """
-__authors__   =  ["Maxwell Rothman", "Ben Johnson"]
-__credits__   =  ["Maxwell Rothman", "Ben Johnson"]
-__copyright__ = "(c) Maxwell Rothman and Ben Johnson"
+__authors__   =  ["Maxwell Rothman", "Ben Johnson", "Vivek Booshan"]
+__credits__   =  ["Maxwell Rothman", "Ben Johnson", "Vivek Booshan"]
+__copyright__ = "(c) Maxwell Rothman and Ben Johnson and Vivek Booshan"
 __license__   = "BSD-3-Clause"
 __date__      = "2025-07-26"
 
