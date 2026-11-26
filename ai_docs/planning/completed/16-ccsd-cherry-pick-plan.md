@@ -22,6 +22,8 @@ upstream layout, the comparison tests and the fixes follow in the next steps.
 
 ### 1. Cherry-pick `acbc35b`
 
+**COMPLETED**
+
 Conflicts in `coupled_cluster.py` and `three_body_utils.py` are resolved by
 taking his files wholesale. The isolation test and the existing suite stay
 green.
