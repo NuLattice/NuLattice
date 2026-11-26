@@ -546,7 +546,7 @@ def _iterate_hf_equations(
                                 * **mixed_density** (*jax.Array((:,:), dtype=float or complex)*) --
                                   updated density after mixing with the incoming one
                                 * **residual_density** (*jax.Array((), dtype=float)*) -- summed
-                                  absolute change of the density
+                                  absolute change of the unmixed density
     :rtype:                     tuple[jax.Array, jax.Array, jax.Array, jax.Array]
     """
     fock_2b, fock_3b = _build_2b_and_3b_fock_matrices(
@@ -565,7 +565,7 @@ def _iterate_hf_equations(
     new_density = occupied_orbitals @ _adjoint(occupied_orbitals)
 
     mixed_density = (1.0 - mixing_param) * density + mixing_param * new_density
-    residual_density = jnp.sum(jnp.abs(mixed_density - density))
+    residual_density = jnp.sum(jnp.abs(mixed_density - density)) / mixing_param
 
     return occupied_orbitals, energy, mixed_density, residual_density
 
