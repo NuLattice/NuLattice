@@ -19,3 +19,5 @@ Invisible for on-site contact 3NFs on closed shells, wrong in general.
 ## Implementation steps
 
 ### 1. Sign +1 for the cyclic reorders (CC-5)
+
+**COMPLETED**
