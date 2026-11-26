@@ -165,7 +165,7 @@ def make_HF_ham(
     if op3 is None:
         op3 = ThreeBodyOperator.empty(len(dens))
 
-    fock = jnp.asarray(op1.to_dense().astype(dens.dtype))
+    fock = jnp.asarray(op1.to_dense().astype(jnp.result_type(op1.values.dtype, dens.dtype)))
     fock += _contract_2nf(op2, dens)
     fock += 0.5 * _contract_3nf(op3, dens)
     return fock
