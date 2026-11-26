@@ -135,3 +135,24 @@ def test_energy_is_returned_as_array(max_steps):
     _, (_, fock, two_body) = _hams("contact", "ref_4He_gs")
     energy, _, _ = jax_cc.ccsd_solver(fock, two_body, maxSteps=max_steps)
     assert isinstance(energy, jax.Array)
+
+
+def test_deuteron_complex_equals_exact_diagonalization():
+    """Smeared contact + one-pion exchange (complex Hermitian H): refEn + E_corr equals exact diagonalization (abs 1e-8)."""
+    tkin, v, _ = ccsd.case_lists("smeared_ope", L)
+    exact = ccsd.deuteron_exact(tkin, v, L)
+    e0, fock, two_body = jax_cc.get_norm_ordered_ham(L, hamiltonians.reference_state("ref_2H_gs"),
+                                                     *jax_operators(tkin, v, [], NSTAT))
+    e_corr, _, _ = jax_cc.ccsd_solver(fock, two_body, eps=1e-12, maxSteps=500, delta=0.5)
+    assert complex(e0 + e_corr).real == pytest.approx(exact, abs=1e-8)
+    assert abs(complex(e0 + e_corr).imag) < 1e-8
+
+
+def test_iteration_count_matches_reference(capsys):
+    """Deuteron contact (|E_corr| < 1, where |dE|/|E| and |dE|/max(1,|E|) differ): same number of steps as the reference."""
+    (_, f_r, v_r), (_, f_j, v_j) = _hams("contact", "ref_2H_gs")
+    reference_cc.ccsd_solver(f_r, v_r, eps=1e-8, maxSteps=500, delta=0.5, verbose=True, sparse=True)
+    expected = max(_energies(capsys.readouterr().out))
+    jax_cc.ccsd_solver(f_j, v_j, eps=1e-8, maxSteps=500, delta=0.5, verbose=True)
+    actual = max(_energies(capsys.readouterr().out))
+    assert actual == expected
