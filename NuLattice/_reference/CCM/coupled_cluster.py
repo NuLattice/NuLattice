@@ -740,7 +740,7 @@ def get_norm_ord_int(thisL, holes, vT1, vS1, str_3NF = 0, sparse = True):
         dum_two_body = tbu.get_3NF_tbme(w_pph_pph, w_pph_phh, w_pph_hhh, 
                                                 w_phh_phh, w_phh_hhh, w_hhh_hhh, 
                                                 pnum, hnum, 
-                                                sparse)
+                                                sparse, sparse)
         for i in range(len(dum_two_body)):
             two_body_int[i] += dum_two_body[i]
         vacEn = get_ref_energy(f_hh, v_hhhh, w_hhh_hhh)
@@ -801,7 +801,7 @@ def get_norm_ordered_ham(thisL, holes, myTkin, mycontact, my3body=None, sparse=T
         # Include three-body contribution to NO2B matrix elements
         dum_two_body = tbu.get_3NF_tbme(w_pph_pph, w_pph_phh, w_pph_hhh, 
                                         w_phh_phh, w_phh_hhh, w_hhh_hhh, 
-                                        pnum, hnum, sparse)
+                                        pnum, hnum, sparse, sparse)
         
         v_pppp += dum_two_body[0]
         v_ppph += dum_two_body[1]
