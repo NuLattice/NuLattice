@@ -339,10 +339,10 @@ def _contract_2nf_fused(indices: Array, values: Array, density: Array) -> Array:
     n = density.shape[0]
     dtype = jnp.result_type(values.dtype, density.dtype)
     res = jnp.zeros((n, n), dtype=dtype)
-    res = res.at[p, r].add(+values * density[q, s])
-    res = res.at[q, r].add(-values * density[p, s])
-    res = res.at[p, s].add(-values * density[q, r])
-    res = res.at[q, s].add(+values * density[p, r])
+    res = res.at[p, r].add(+values * density[s, q])
+    res = res.at[q, r].add(-values * density[s, p])
+    res = res.at[p, s].add(-values * density[r, q])
+    res = res.at[q, s].add(+values * density[r, p])
     return res
 
 
