@@ -11,8 +11,8 @@ import numpy as np
 import scipy.sparse as sparse
 import math
 
-import NuLattice.lattice as lat
-import NuLattice.constants as consts
+import NuLattice._reference.lattice as lat
+import NuLattice._reference.constants as consts
 
 def list_to_sparse1b(mylist, sparsetype="csr"):
     """

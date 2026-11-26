@@ -13,8 +13,8 @@ sys.path.append(str(pathlib.Path(__file__).parent / ".." / ".."))
 
 import numpy as np
 
-from NuLattice.IMSRG import generator
-from NuLattice.IMSRG import commutators
+from NuLattice._reference.IMSRG import generator
+from NuLattice._reference.IMSRG import commutators
 
 import scipy.integrate as integ
 

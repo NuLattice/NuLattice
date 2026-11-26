@@ -14,9 +14,9 @@ import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 import os
 
-import NuLattice.operators.one_body_operators as ob_ops
-import NuLattice.operators.two_body_operators as tb_ops
-import NuLattice.lattice as lat
+import NuLattice._reference.operators.one_body_operators as ob_ops
+import NuLattice._reference.operators.two_body_operators as tb_ops
+import NuLattice._reference.lattice as lat
 
 def rho_cubed_NO(rho_n, mult, min_val, max_mem=0):
     """
