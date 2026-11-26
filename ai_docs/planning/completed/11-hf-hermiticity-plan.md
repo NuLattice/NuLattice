@@ -21,10 +21,14 @@ relative tolerance (1e-10) before symmetrizing (hf-fix 3435a36); do the same.
 
 ### 1. Tests
 
+**COMPLETED**
+
 Two-body list missing Hermitian partners → `ValueError` (dense and
 Davidson); the reference raises for the same input; Hermitian input passes.
 
 ### 2. Check the Fock matrix before symmetrizing
+
+**COMPLETED**
 
 Compute the relative hermiticity error inside the jitted iteration, return
 it, raise in the Python loop; symmetrize afterwards as before.
