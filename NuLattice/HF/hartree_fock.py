@@ -17,6 +17,8 @@ from NuLattice.utils._jax_types import ShardingManager, OneBodyOperator, TwoBody
 
 from .davidson import davidson_eigh
 
+HERM_TOL = 1.e-10  # relative tolerance for the hermiticity check of the Fock matrix (as in _reference)
+
 Array = jax.Array
 EigenSolver = Literal["dense", "davidson"]
 
@@ -254,7 +256,7 @@ def solve_HF(
     occupied_orbitals = _guess_occupied_orbitals_from_density(_density, npart)
 
     for i in range(max_iter):
-        occupied_orbitals, energy, _density, diff_density = _iterate_hf_equations(
+        occupied_orbitals, energy, _density, diff_density, herm_err = _iterate_hf_equations(
             _density,
             h1_dense,
             v2_idx,
@@ -267,6 +269,10 @@ def solve_HF(
             diagonalizer,
             davidson_max_iter,
         )
+
+        if herm_err > HERM_TOL:
+            raise ValueError(f"Fock matrix is not Hermitian (relative max |F - F^dagger| = {herm_err:.3e}); "
+                             "check that the density and the operators are Hermitian")
 
         dE = jnp.abs(energy - prev_energy)
 
@@ -547,12 +553,15 @@ def _iterate_hf_equations(
                                   updated density after mixing with the incoming one
                                 * **residual_density** (*jax.Array((), dtype=float)*) -- summed
                                   absolute change of the unmixed density
-    :rtype:                     tuple[jax.Array, jax.Array, jax.Array, jax.Array]
+                                * **herm_err** (*jax.Array((), dtype=float)*) -- max |F - F^dagger|
+                                  of the Fock matrix before symmetrization, relative to max(1, max |F|)
+    :rtype:                     tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]
     """
-    fock_2b, fock_3b = _build_2b_and_3b_fock_matrices(
-        density, v2_idx, v2_val, w3_idx, w3_val
-    )
-    fock = _build_full_fock_matrix(h1, fock_2b, fock_3b)
+    fock_2b = _contract_2nf_fused(v2_idx, v2_val, density)
+    fock_3b = _contract_3nf_fused(w3_idx, w3_val, density)
+    raw_fock = h1 + fock_2b + 0.5 * fock_3b
+    herm_err = jnp.max(jnp.abs(raw_fock - _adjoint(raw_fock))) / jnp.maximum(1.0, jnp.max(jnp.abs(raw_fock)))
+    fock = _make_hermitian(raw_fock)
     energy = _compute_hf_energy_from_fock_matrices(density, h1, fock_2b, fock_3b)
 
     _, orbitals = (
@@ -567,7 +576,7 @@ def _iterate_hf_equations(
     mixed_density = (1.0 - mixing_param) * density + mixing_param * new_density
     residual_density = jnp.sum(jnp.abs(mixed_density - density)) / mixing_param
 
-    return occupied_orbitals, energy, mixed_density, residual_density
+    return occupied_orbitals, energy, mixed_density, residual_density, herm_err
 
 
 def _prepare_inputs(
