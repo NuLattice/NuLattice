@@ -25,8 +25,13 @@ restriction to one-dimensional meshes, but the `assert` in `_prepare_inputs`
 
 ### 1. Tests on forced host devices
 
+**COMPLETED**
+
 Non-divisible axes (1D and 2D meshes, particle- and hole-like sizes, HF element
 count) raise `ValueError`; divisible and replicated arrays are placed; HF sharded
 equals unsharded; HF with a 2D mesh raises `ValueError`.
 
 ### 2. HF: `assert` → `ValueError`
+
+**COMPLETED**
+
