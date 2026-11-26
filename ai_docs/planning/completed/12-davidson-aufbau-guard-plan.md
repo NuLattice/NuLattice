@@ -25,9 +25,14 @@ the Fermi surface (ties) must not be flagged.
 
 ### 1. Tests
 
+**COMPLETED**
+
 3H trap → warning and `converged=False` (with and without
 `keep_all_orbitals`); He4/O16 contacts + 3NF and a complex smeared + OPE case
 still converge to the dense energy; kinetic-only 2H/3H/6Li (tied Fermi
 levels) still converge.
 
 ### 2. Guard after the HF loop
+
+**COMPLETED**
+
