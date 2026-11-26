@@ -25,6 +25,12 @@ objects are expected (crash, CC-3).
 
 ### 1. Swap (h,p)-ordered pairs before classifying (CC-1)
 
+**COMPLETED**
+
 ### 2. Size the lookup tables by the number of states (CC-2)
 
+**COMPLETED**
+
 ### 3. Build operators from the lattice lists in `get_norm_ord_int` (CC-3)
+
+**COMPLETED**
