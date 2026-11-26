@@ -95,13 +95,20 @@ def get_all_interactions(part, hole, mycontact, dtype=None):
     local_map[part] = np.arange(pnum)
     local_map[hole] = np.arange(hnum)
 
+    # Pairs are stored with i1<i2 by global index, so a hole-particle pair can be stored
+    # hole-first; swap it to (p,h) with one sign flip per swapped pair, as the reference does
+    vals = np.array(mycontact.values, dtype=dtype)
+    for first, second in ((0, 1), (2, 3)):
+        swap = ~is_p[all_indices[:, first]] & is_p[all_indices[:, second]]
+        all_indices[np.ix_(swap, [first, second])] = all_indices[np.ix_(swap, [second, first])]
+        vals[swap] = -vals[swap]
+
     # Particle = 1, Hole = 0
     # e.g., PPHH -> 1100 = 12
     p_bits = is_p[all_indices].astype(np.int32)
     sector_scores = p_bits @ np.array([8, 4, 2, 1])
     
     local_idx = local_map[all_indices]
-    vals = np.array(mycontact.values, dtype=dtype)
 
     # NOTE: will eventually get big for large enough L / atom
     v_pphh = np.zeros((pnum, pnum, hnum, hnum), dtype=dtype)
