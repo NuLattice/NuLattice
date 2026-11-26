@@ -19,4 +19,8 @@ v_pphh·t2 term of the X_hh intermediate in `t1Iter` lacks the factor 1/2
 
 ### 1. Factor 1/2 in X_hh (CC-6)
 
+**COMPLETED**
+
 ### 2. Sign of the v_phph ring diagram (CC-7)
+
+**COMPLETED**
