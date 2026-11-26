@@ -97,7 +97,7 @@ def test_dense_solver_matches_converged_reference(
 
 @pytest.mark.parametrize("keep_all_orbitals", [True, False])
 def test_davidson_solver_and_retained_orbitals(keep_all_orbitals):
-    """Solve a nondegenerate model with Davidson and both retention modes."""
+    """Solve a nondegenerate model with Davidson from a start away from the solution, both retention modes."""
 
     nstat = 12
     particle_count = 4
@@ -105,14 +105,16 @@ def test_davidson_solver_and_retained_orbitals(keep_all_orbitals):
     indices = np.column_stack((np.arange(nstat), np.arange(nstat)))
     operator = OneBodyOperator(indices, diagonal, nstat)
     density = init_density(nstat, list(range(particle_count)))
+    start, _ = np.linalg.qr(np.random.default_rng(7).standard_normal((nstat, particle_count)))
+    start_density = start @ start.T
 
     energy, orbitals, converged = solve_HF(
         operator,
         None,
         None,
-        density,
+        start_density,
         eps=1e-10,
-        max_iter=10,
+        max_iter=100,
         davidson_max_iter=3,
         diagonalizer="davidson",
         keep_all_orbitals=keep_all_orbitals,
