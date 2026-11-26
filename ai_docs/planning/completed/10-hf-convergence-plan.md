@@ -25,9 +25,14 @@ part of this step.
 
 ### 1. Tests
 
+**COMPLETED**
+
 First-iteration density change independent of `mix` and equal to the
 reference's; iteration count equal to the reference (dense eigensolver);
 converged energy independent of `mix`; `max_iter=1` returns
 `converged=False`.
 
 ### 2. Divide the residual by the mixing parameter
+
+**COMPLETED**
+
