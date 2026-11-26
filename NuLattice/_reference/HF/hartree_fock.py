@@ -2,7 +2,7 @@
 functions to perform a Hartree-Fock computation on the lattice
 """
 __authors__   =  "Thomas Papenbrock"
-__credits__   =  ["Thomas Papenbrock"]
+__credits__   =  ["Thomas Papenbrock, Jifeng Fan"]
 __copyright__ = "(c) Thomas Papenbrock"
 __license__   = "BSD-3-Clause"
 __date__      = "2025-07-26"
@@ -10,6 +10,28 @@ __date__      = "2025-07-26"
 import numpy as np
 from opt_einsum import contract
 #from numba import njit
+
+HERM_TOL = 1.e-10  # relative tolerance for the hermiticity check of the Fock matrix
+
+def _result_dtype(dens, *ops):
+    """
+    returns the dtype needed to hold the density matrix and all matrix elements,
+    i.e., complex as soon as the density or any operator is complex
+
+    :param dens: density matrix
+    :type dens:  numpy.array((:,:))
+    :param ops:  operators as lists of matrix elements [..., value] or as scipy.sparse arrays
+    :type ops:   list[list[int, ..., float or complex]] or scipy.sparse.csr_array
+    :return:     data type for one-body operators built from dens and ops
+    :rtype:      numpy.dtype
+    """
+    dtypes = [dens.dtype]
+    for op in ops:
+        if hasattr(op, "dtype"):  # scipy.sparse array
+            dtypes.append(op.dtype)
+        elif len(op) > 0:
+            dtypes.append(np.asarray([mat_ele[-1] for mat_ele in op]).dtype)
+    return np.result_type(*dtypes)
 
 def get_1body_matrix(myTkin,nstat,dtype=float):
     """
@@ -40,15 +62,15 @@ def contract_2nf(v2,dens):
     :return:     one-body operator of the same shape as the density matrix dens
     :rtype:      numpy.array((:,:), dtype=float)
     """
-    res = np.zeros_like(dens)
+    res = np.zeros(dens.shape, dtype=_result_dtype(dens, v2))
     num_ele = len(v2)
     for i in range(num_ele):
         [a, b, c, d, val] = v2[i]
-        
-        res[a,c] += val*dens[b,d] #1
-        res[b,c] -= val*dens[a,d] #P(ab)
-        res[a,d] -= val*dens[b,c] #P(cd)
-        res[b,d] += val*dens[a,c] #P(ab)P(cd) 
+        # res^a_c += V^{ab}_{cd} rho^d_b, with dens[p,q] = rho^p_q = <a^dag_q a_p>
+        res[a,c] += val*dens[d,b] #1
+        res[b,c] -= val*dens[d,a] #P(ab)
+        res[a,d] -= val*dens[c,b] #P(cd)
+        res[b,d] += val*dens[c,a] #P(ab)P(cd)
     return res
 
 def contract_3nf(w3,dens):
@@ -62,45 +84,46 @@ def contract_3nf(w3,dens):
     :return:     one-body operator of the same shape as the density matrix dens
     :rtype:      numpy.array((:,:), dtype=float)
     """
-    res = np.zeros_like(dens)
+    res = np.zeros(dens.shape, dtype=_result_dtype(dens, w3))
     for mat_ele in w3:  # we need all 36 antisymmetric combinations of the ket (abc) and bra (def) single-particle states
         [a, b, c, d, e, f, val] = mat_ele
-        res[a,d] += val*( dens[b,e]*dens[c,f]  # (abc), (def), antisym last two pairs
-                         -dens[c,e]*dens[b,f]
-                         -dens[b,f]*dens[c,e]
-                         +dens[c,f]*dens[b,e] )
-        res[b,d] += val*( dens[c,e]*dens[a,f]  # (bca), (def), antisym last two pairs
-                         -dens[a,e]*dens[c,f]
-                         -dens[c,f]*dens[a,e]
-                         +dens[a,f]*dens[c,e] )        
-        res[c,d] += val*( dens[a,e]*dens[b,f]  # (cab), (def), antisym last two pairs
-                         -dens[b,e]*dens[a,f]
-                         -dens[a,f]*dens[b,e]
-                         +dens[b,f]*dens[a,e] )
-        res[a,e] += val*( dens[b,f]*dens[c,d]  # (abc), (efd), antisym last two pairs
-                         -dens[c,f]*dens[b,d]
-                         -dens[b,d]*dens[c,f]
-                         +dens[c,d]*dens[b,f] )
-        res[b,e] += val*( dens[c,f]*dens[a,d]  # (bca), (efd), antisym last two pairs
-                         -dens[a,f]*dens[c,d]
-                         -dens[c,d]*dens[a,f]
-                         +dens[a,d]*dens[c,f] )        
-        res[c,e] += val*( dens[a,f]*dens[b,d]  # (cab), (efd), antisym last two pairs
-                         -dens[b,f]*dens[a,d]
-                         -dens[a,d]*dens[b,f]
-                         +dens[b,d]*dens[a,f] )
-        res[a,f] += val*( dens[b,d]*dens[c,e]  # (abc), (fde), antisym last two pairs
-                         -dens[c,d]*dens[b,e]
-                         -dens[b,e]*dens[c,d]
-                         +dens[c,e]*dens[b,d] )
-        res[b,f] += val*( dens[c,e]*dens[a,f]  # (bca), (fde), antisym last two pairs
-                         -dens[a,e]*dens[c,f]
-                         -dens[c,f]*dens[a,e]
-                         +dens[a,f]*dens[c,e] )        
-        res[c,f] += val*( dens[a,d]*dens[b,e]  # (cab), (fde), antisym last two pairs
-                         -dens[b,d]*dens[a,e]
-                         -dens[a,e]*dens[b,d]
-                         +dens[b,e]*dens[a,d] )
+        # res^p_q += W^{prs}_{qtu} rho^t_r rho^u_s, with dens[p,q] = rho^p_q = <a^dag_q a_p>
+        res[a,d] += val*( dens[e,b]*dens[f,c]  # (abc), (def), antisym last two pairs
+                         -dens[e,c]*dens[f,b]
+                         -dens[f,b]*dens[e,c]
+                         +dens[f,c]*dens[e,b] )
+        res[b,d] += val*( dens[e,c]*dens[f,a]  # (bca), (def), antisym last two pairs
+                         -dens[e,a]*dens[f,c]
+                         -dens[f,c]*dens[e,a]
+                         +dens[f,a]*dens[e,c] )        
+        res[c,d] += val*( dens[e,a]*dens[f,b]  # (cab), (def), antisym last two pairs
+                         -dens[e,b]*dens[f,a]
+                         -dens[f,a]*dens[e,b]
+                         +dens[f,b]*dens[e,a] )
+        res[a,e] += val*( dens[f,b]*dens[d,c]  # (abc), (efd), antisym last two pairs
+                         -dens[f,c]*dens[d,b]
+                         -dens[d,b]*dens[f,c]
+                         +dens[d,c]*dens[f,b] )
+        res[b,e] += val*( dens[f,c]*dens[d,a]  # (bca), (efd), antisym last two pairs
+                         -dens[f,a]*dens[d,c]
+                         -dens[d,c]*dens[f,a]
+                         +dens[d,a]*dens[f,c] )        
+        res[c,e] += val*( dens[f,a]*dens[d,b]  # (cab), (efd), antisym last two pairs
+                         -dens[f,b]*dens[d,a]
+                         -dens[d,a]*dens[f,b]
+                         +dens[d,b]*dens[f,a] )
+        res[a,f] += val*( dens[d,b]*dens[e,c]  # (abc), (fde), antisym last two pairs
+                         -dens[d,c]*dens[e,b]
+                         -dens[e,b]*dens[d,c]
+                         +dens[e,c]*dens[d,b] )
+        res[b,f] += val*( dens[d,c]*dens[e,a]  # (bca), (fde), antisym last two pairs
+                         -dens[d,a]*dens[e,c]
+                         -dens[e,c]*dens[d,a]
+                         +dens[e,a]*dens[d,c] )        
+        res[c,f] += val*( dens[d,a]*dens[e,b]  # (cab), (fde), antisym last two pairs
+                         -dens[d,b]*dens[e,a]
+                         -dens[e,a]*dens[d,b]
+                         +dens[e,b]*dens[d,a] )
     return res
 
 def make_HF_ham(op1,op2,op3,dens):
@@ -120,8 +143,8 @@ def make_HF_ham(op1,op2,op3,dens):
     :rtype:      numpy.array((:,:), dtype=float)
     """
     nstat = len(dens)
-    denstype=dens.dtype
-    hf_op = get_1body_matrix(op1,nstat).astype(denstype)
+    hf_type=_result_dtype(dens, op1, op2, op3)
+    hf_op = get_1body_matrix(op1,nstat,dtype=hf_type)
     hf_op += contract_2nf(op2,dens)
     hf_op += 0.5*contract_3nf(op3,dens)
     return hf_op
@@ -166,6 +189,11 @@ def HF_iter(op1, op2, op3, dens, mix=0.5):
     npart=round(np.real(np.trace(dens))) # rounds to nearest integer
     erg = HF_energy(op1, op2, op3, dens)
     hf = make_HF_ham(op1, op2, op3, dens)
+    herm_err = np.max(np.abs(hf - hf.conj().T))
+    if herm_err > HERM_TOL*max(1.0, np.max(np.abs(hf))):
+        raise ValueError(f"Fock matrix is not Hermitian (max |F - F^dagger| = {herm_err:.3e}); "
+                         "check that the density and the operators are Hermitian")
+    hf = 0.5*(hf + hf.conj().T) # eigh reads only one triangle; remove round-off asymmetry
     vals, vecs = np.linalg.eigh(hf)
     new_dens=contract("pi,qi->pq", vecs[:,0:npart], np.conjugate(vecs[:,0:npart]) )
     res_dens = mix*new_dens + (1.0-mix)*dens
@@ -185,7 +213,9 @@ def solve_HF(op1, op2, op3, dens, mix=0.5, eps=1.e-8, max_iter=100, verbose=Fals
     :type dens:  numpy.array((:,:), dtype=float)
     :param mix:  parameter used in the mixing: mix*new_density + (1-mix)*old_density
     :type mix:   float
-    :param eps:  converegence of energy
+    :param eps:  convergence threshold for the density residual sum_pq |rho_new - rho_old|,
+                 where rho_new = C_occ C_occ^dagger is the unmixed density obtained from
+                 the Fock matrix of rho_old (independent of mix)
     :type eps:   float
     :param max_iter:  maximum number of HF iterations
     :type max_iter:   float
@@ -199,7 +229,7 @@ def solve_HF(op1, op2, op3, dens, mix=0.5, eps=1.e-8, max_iter=100, verbose=Fals
     for i in range(max_iter):
         erg, new_dens, vecs = HF_iter(op1, op2, op3, my_dens, mix=mix)
         diff = np.abs(erg-erg0)
-        diff_dens = np.sum(np.abs(new_dens-my_dens))
+        diff_dens = np.sum(np.abs(new_dens-my_dens))/mix # new_dens - my_dens = mix*(rho_new - rho_old)
         if verbose:
             print(i, "E=", erg, ", Delta E=", diff, ", Delta rho =", diff_dens)
         if diff_dens < eps and i > 1:
@@ -227,7 +257,7 @@ def HF_energy(op1, op2, op3, dens, w3_sparse=False):
     :rtype:      float
     """
     nstat = len(dens)
-    data_type=dens.dtype
+    data_type=_result_dtype(dens, op1, op2, op3)
     dum = get_1body_matrix(op1,nstat,dtype=data_type)
     dum += 0.5*contract_2nf(op2,dens)
     if w3_sparse:
@@ -249,7 +279,7 @@ def contract_3nf_sparse(csr,dens):
     :rtype:      numpy.array((:,:), dtype=float)
     """
     dim = len(dens)
-    res = np.zeros_like(dens)
+    res = np.zeros(dens.shape, dtype=_result_dtype(dens, csr))
     rows, cols = csr.shape
     for i in range(rows):
     # Get start and end indices for current row i
@@ -268,40 +298,41 @@ def contract_3nf_sparse(csr,dens):
             d = j % dim
             e = ((j - d) % dim**2) // dim
             f = (j - d - e*dim) // dim**2
-            res[a,d] += val*( dens[b,e]*dens[c,f]  # (abc), (def), antisym last two pairs
-                             -dens[c,e]*dens[b,f]
-                             -dens[b,f]*dens[c,e]
-                             +dens[c,f]*dens[b,e] )
-            res[b,d] += val*( dens[c,e]*dens[a,f]  # (bca), (def), antisym last two pairs
-                             -dens[a,e]*dens[c,f]
-                             -dens[c,f]*dens[a,e]
-                             +dens[a,f]*dens[c,e] )        
-            res[c,d] += val*( dens[a,e]*dens[b,f]  # (cab), (def), antisym last two pairs
-                             -dens[b,e]*dens[a,f]
-                             -dens[a,f]*dens[b,e]
-                             +dens[b,f]*dens[a,e] )
-            res[a,e] += val*( dens[b,f]*dens[c,d]  # (abc), (efd), antisym last two pairs
-                             -dens[c,f]*dens[b,d]
-                             -dens[b,d]*dens[c,f]
-                             +dens[c,d]*dens[b,f] )
-            res[b,e] += val*( dens[c,f]*dens[a,d]  # (bca), (efd), antisym last two pairs
-                             -dens[a,f]*dens[c,d]
-                             -dens[c,d]*dens[a,f]
-                             +dens[a,d]*dens[c,f] )        
-            res[c,e] += val*( dens[a,f]*dens[b,d]  # (cab), (efd), antisym last two pairs
-                             -dens[b,f]*dens[a,d]
-                             -dens[a,d]*dens[b,f]
-                             +dens[b,d]*dens[a,f] )
-            res[a,f] += val*( dens[b,d]*dens[c,e]  # (abc), (fde), antisym last two pairs
-                             -dens[c,d]*dens[b,e]
-                             -dens[b,e]*dens[c,d]
-                             +dens[c,e]*dens[b,d] )
-            res[b,f] += val*( dens[c,e]*dens[a,f]  # (bca), (fde), antisym last two pairs
-                             -dens[a,e]*dens[c,f]
-                             -dens[c,f]*dens[a,e]
-                             +dens[a,f]*dens[c,e] )        
-            res[c,f] += val*( dens[a,d]*dens[b,e]  # (cab), (fde), antisym last two pairs
-                             -dens[b,d]*dens[a,e]
-                             -dens[a,e]*dens[b,d]
-                             +dens[b,e]*dens[a,d] )
+            # res^p_q += W^{prs}_{qtu} rho^t_r rho^u_s, with dens[p,q] = rho^p_q = <a^dag_q a_p>
+            res[a,d] += val*( dens[e,b]*dens[f,c]  # (abc), (def), antisym last two pairs
+                             -dens[e,c]*dens[f,b]
+                             -dens[f,b]*dens[e,c]
+                             +dens[f,c]*dens[e,b] )
+            res[b,d] += val*( dens[e,c]*dens[f,a]  # (bca), (def), antisym last two pairs
+                             -dens[e,a]*dens[f,c]
+                             -dens[f,c]*dens[e,a]
+                             +dens[f,a]*dens[e,c] )        
+            res[c,d] += val*( dens[e,a]*dens[f,b]  # (cab), (def), antisym last two pairs
+                             -dens[e,b]*dens[f,a]
+                             -dens[f,a]*dens[e,b]
+                             +dens[f,b]*dens[e,a] )
+            res[a,e] += val*( dens[f,b]*dens[d,c]  # (abc), (efd), antisym last two pairs
+                             -dens[f,c]*dens[d,b]
+                             -dens[d,b]*dens[f,c]
+                             +dens[d,c]*dens[f,b] )
+            res[b,e] += val*( dens[f,c]*dens[d,a]  # (bca), (efd), antisym last two pairs
+                             -dens[f,a]*dens[d,c]
+                             -dens[d,c]*dens[f,a]
+                             +dens[d,a]*dens[f,c] )        
+            res[c,e] += val*( dens[f,a]*dens[d,b]  # (cab), (efd), antisym last two pairs
+                             -dens[f,b]*dens[d,a]
+                             -dens[d,a]*dens[f,b]
+                             +dens[d,b]*dens[f,a] )
+            res[a,f] += val*( dens[d,b]*dens[e,c]  # (abc), (fde), antisym last two pairs
+                             -dens[d,c]*dens[e,b]
+                             -dens[e,b]*dens[d,c]
+                             +dens[e,c]*dens[d,b] )
+            res[b,f] += val*( dens[d,c]*dens[e,a]  # (bca), (fde), antisym last two pairs
+                             -dens[d,a]*dens[e,c]
+                             -dens[e,c]*dens[d,a]
+                             +dens[e,a]*dens[d,c] )        
+            res[c,f] += val*( dens[d,a]*dens[e,b]  # (cab), (fde), antisym last two pairs
+                             -dens[d,b]*dens[e,a]
+                             -dens[e,a]*dens[d,b]
+                             +dens[e,b]*dens[d,a] )
     return res
