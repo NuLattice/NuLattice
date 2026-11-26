@@ -24,4 +24,8 @@ defect they expose is handled separately.
 
 ### 1. Stationarity and aufbau on the solver's converged density (large lattice)
 
+**COMPLETED**
+
 ### 2. Davidson test from a rotated start density
+
+**COMPLETED**
