@@ -24,6 +24,8 @@ a26a0f2).
 
 ### 1. Tests with an independent oracle
 
+**COMPLETED**
+
 Exact Fock-space expectation values (N=8, A=3, random complex Hermitian
 T/V, real W): `HF_energy` of random complex determinants; the solver's
 converged determinant is the exact HF minimum. Two- and three-body mean
@@ -32,6 +34,15 @@ fields vs `_reference` for a random complex Hermitian density;
 
 ### 2. Two-body kernel index order
 
+**COMPLETED**
+
+
 ### 3. Three-body kernel index order
 
+**COMPLETED**
+
+
 ### 4. `make_HF_ham` dtype
+
+**COMPLETED**
+
