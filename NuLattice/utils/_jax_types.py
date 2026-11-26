@@ -150,9 +150,9 @@ class _OperatorBase:
     ):
         """Operator from a legacy list of lists [[p, q, ..., val], ...]
 
-        The list is read into a single float array, so the indices are rounded
-        before they are cast to integers. An empty list gives an operator with
-        no stored matrix elements.
+        The list is read into a single array (complex if any value is complex,
+        float otherwise), so the indices are rounded before they are cast to
+        integers. An empty list gives an operator with no stored matrix elements.
 
         :param operator_list: list of matrix elements [[p, q, ..., val], ...]
         :type operator_list:  list[list]
@@ -169,9 +169,9 @@ class _OperatorBase:
                 nstat,
             )
 
-        data = jnp.array(operator_list, dtype=jnp.float64)
-        indices = jnp.round(data[:, :-1]).astype(jnp.int32)
-        values = data[:, -1]
+        data = np.asarray(operator_list)
+        indices = jnp.round(jnp.asarray(data[:, :-1].real)).astype(jnp.int32)
+        values = jnp.asarray(data[:, -1], dtype=jnp.result_type(data.dtype, jnp.float64))
 
         return cls(indices, values, nstat)
 
