@@ -23,12 +23,16 @@ None.
 
 ### 1. Isolation test
 
+**COMPLETED**
+
 Add `tests/NuLattice/_reference/test_isolation.py`: import every module under
 `NuLattice/_reference/` in a fresh interpreter and assert that no `NuLattice.*`
 module outside `_reference` is loaded (the package `NuLattice` itself is
 allowed). Fails today.
 
 ### 2. Rewrite the `_reference` imports
+
+**COMPLETED**
 
 Rewrite `import`/`from` statements of `NuLattice.{CCM,lattice,constants,
 operators,IMSRG}` inside `NuLattice/_reference/` to `NuLattice._reference.*`
