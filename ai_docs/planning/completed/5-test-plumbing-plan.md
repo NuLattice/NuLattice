@@ -24,9 +24,13 @@ on a laptop CPU.
 
 ### 1. pytest configuration
 
+**COMPLETED**
+
 `pythonpath = .` and the `multidevice` marker in `pytest.ini`.
 
 ### 2. Shared helpers
+
+**COMPLETED**
 
 `tests/helpers/`: Hamiltonian builders (from the numpy reference modules, so
 both implementations receive identical inputs), reference-state holes, and a
