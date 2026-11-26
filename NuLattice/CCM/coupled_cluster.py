@@ -293,7 +293,7 @@ def t1Iter(t1, t2, f_ph, f_pp, f_hh, v_phph, v_phhh, v_pphh, v_ppph):
     X_hh = -f_hh
     X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", f_ph, t1)
     X_hh -= jnp.einsum("bijk, bj -> ki", v_phhh, t1)
-    X_hh -= jnp.einsum("cdlk, cdli -> ki", v_pphh, t2)
+    X_hh -= 0.5 * jnp.einsum("cdlk, cdli -> ki", v_pphh, t2)
     X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", v_pphh, t1, t1)
 
     X_pp = f_pp
