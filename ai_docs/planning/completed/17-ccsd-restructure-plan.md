@@ -28,10 +28,18 @@ headers are restored; Vivek Booshan is added to the authors of
 
 ### 1. Tests
 
+**COMPLETED**
+
 Layout and signature parity with `_reference` (helper extended to jitted
 functions); CCSD energies of contact cases bit-identical to the
 cherry-picked state.
 
 ### 2. Moves and renames
 
+**COMPLETED**
+
+
 ### 3. Author credit
+
+**COMPLETED**
+
