@@ -23,10 +23,14 @@ numpy reference `NuLattice/_reference/`.
 
 ### 1. Merge `fix/hf-density-index-order`
 
+**COMPLETED**
+
 Merge the branch unchanged. Conflicts only in `NuLattice/HF/hartree_fock.py`;
 keep the JAX version there (its fixes are ported separately with tests).
 
 ### 2. Mirror the same diff into `_reference`
+
+**COMPLETED**
 
 Apply `git diff 90c60de fix/hf-density-index-order -- NuLattice/` to
 `NuLattice/_reference/` unchanged. The isolation test and the existing suite
