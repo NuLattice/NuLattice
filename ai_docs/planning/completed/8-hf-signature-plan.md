@@ -23,12 +23,19 @@ exceptions: `w3_sparse` removed (operator objects), JAX-only parameters
 
 ### 1. Signature-parity test
 
+**COMPLETED**
+
 Reusable helper (`tests/helpers/signatures.py`) and a test comparing the
 public functions with `_reference`: JAX-only parameters last; reference
 parameter names and order.
 
 ### 2. Move `davidson_max_iter` after `verbose`
 
+**COMPLETED**
+
+
 ### 3. Rename the public parameters to the reference names
+
+**COMPLETED**
 
 Signatures, bodies and docstrings; private helpers unchanged.
