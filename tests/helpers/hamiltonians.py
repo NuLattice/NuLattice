@@ -4,7 +4,13 @@ Both implementations under test receive the same legacy lists, so a difference
 in their results cannot come from the input construction.
 """
 
+import functools
 import itertools
+import os
+import pathlib
+import pickle
+import subprocess
+import sys
 
 import numpy as np
 
@@ -18,6 +24,7 @@ from NuLattice._reference.operators import two_body_operators as tbo
 SMEARED_A_LAT = 1.0 / 100.0
 SMEARED_S = 0.08
 SMEARED_C0 = -0.185 / SMEARED_A_LAT
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def nstat(L):
@@ -44,14 +51,36 @@ def contact_hamiltonian(L, vT1=-9.0, vS1=-9.0, w3=None):
     return tkin, contacts, three_body
 
 
-def smeared_hamiltonian(L, ope=False):
-    """Kinetic energy (tKin, Nk=3) and smeared contact (+ one-pion exchange if ope; complex), as lists."""
+def _smeared_lists(L, ope):
+    """Build the smeared (+OPE) lists in this process (forks worker processes)."""
     lattice = lat.get_lattice(L)
     tkin = obo.tKin(L, 3, SMEARED_A_LAT, mass=nleft.mass)
     v = tbo.shortRangeV_2body(lattice, L, SMEARED_S, SMEARED_S, SMEARED_C0)
     if ope:
         v = v + tbo.onePionEx(L, 0.7, SMEARED_A_LAT, lattice, g_A=1.287, f_pi=nleft.f_pi, m_pi_0=nleft.m_pi_0)
     return tkin, tbo.sparse_to_list_2body(v, L)
+
+
+@functools.lru_cache(maxsize=None)
+def _smeared_cached(L, ope):
+    code = (
+        "import pickle, sys\n"
+        "from tests.helpers.hamiltonians import _smeared_lists\n"
+        f"pickle.dump(_smeared_lists({L}, {ope}), sys.stdout.buffer)\n"
+    )
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [str(REPO_ROOT), os.environ.get("PYTHONPATH")])))
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, cwd=REPO_ROOT, env=env, check=True)
+    return pickle.loads(result.stdout)
+
+
+def smeared_hamiltonian(L, ope=False):
+    """Kinetic energy (tKin, Nk=3) and smeared contact (+ one-pion exchange if ope; complex), as lists.
+
+    Built in a fresh interpreter: the operator builders fork worker processes, which can
+    deadlock once JAX has started its threads in the test process.
+    """
+    tkin, v = _smeared_cached(L, bool(ope))
+    return list(tkin), list(v)
 
 
 def random_complex_hamiltonian(n=8, seed=5):
