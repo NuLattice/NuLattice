@@ -678,12 +678,12 @@ def ccsd_solver(fock_mats, two_body_int, t1initial=None, t2initial=None, eps = 1
         #Catch if the iterations are going off to infinity
         if abs(energy) > 1.e+10:
             print('Iteration Diverged')
-            break
+            return energy, t1, t2
 
         #Catch if there is a divide by 0 error or similar
         if np.isnan(energy):
             print('nan error')
-            break
+            return energy, t1, t2
             
         prevEnergy = energy
         if i == maxSteps - 1:
