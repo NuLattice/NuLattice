@@ -64,7 +64,7 @@ def get_3NF(
         new_indices = jnp.where(
             is_hpp[:, None], current_indices[:, [1, 2, 0]], new_indices
         )
-        signs = jnp.where(is_hpp, -1.0, signs)
+        signs = jnp.where(is_hpp, 1.0, signs)
 
         # Case: phh (sum=1)
         is_hph = (sums == 1) & (current_types[:, 1] == 1)
@@ -77,7 +77,7 @@ def get_3NF(
         new_indices = jnp.where(
             is_hhp[:, None], current_indices[:, [2, 0, 1]], new_indices
         )
-        signs = jnp.where(is_hhp, -1.0, signs)
+        signs = jnp.where(is_hhp, 1.0, signs)
 
         return new_indices, signs, sums
 
