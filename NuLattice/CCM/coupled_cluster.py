@@ -630,12 +630,14 @@ def get_norm_ord_int(
 
     hnum, pnum = len(hole), len(part)
     nstat = hnum + pnum
+    myTkin = OneBodyOperator.from_list(myTkin, nstat)
+    mycontact = TwoBodyOperator.from_list(mycontact, nstat)
 
     raw_2b = list(get_all_interactions(part, hole, mycontact, dtype=dtype))
     fock_mats = list(get_fock_matrices(part, hole, myTkin, raw_2b[3], raw_2b[4], raw_2b[5]))
 
     if str_3NF != 0:
-        op3 = lat.NNNcontact(str_3NF, lattice, thisL)
+        op3 = ThreeBodyOperator.from_list(lat.NNNcontact(str_3NF, lattice, thisL), nstat)
         w_ops = tbu.get_3NF(part, hole, op3)
 
         dum_fock = tbu.get_3NF_fock(hnum, pnum, w_ops[6], w_ops[7], w_ops[8])
