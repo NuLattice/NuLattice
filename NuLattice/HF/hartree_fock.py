@@ -7,6 +7,7 @@ __copyright__ = "(c) Thomas Papenbrock, Vivek Booshan, Matthias Heinz"
 __license__   = "BSD-3-Clause"
 __date__      = "2026"
 
+import warnings
 from functools import partial
 from typing import Literal
 
@@ -18,6 +19,7 @@ from NuLattice.utils._jax_types import ShardingManager, OneBodyOperator, TwoBody
 from .davidson import davidson_eigh
 
 HERM_TOL = 1.e-10  # relative tolerance for the hermiticity check of the Fock matrix (as in _reference)
+AUFBAU_TOL = 100.0  # relative tolerance (in units of eps) of the aufbau check after a converged Davidson run
 
 Array = jax.Array
 EigenSolver = Literal["dense", "davidson"]
@@ -194,7 +196,10 @@ def solve_HF(
     eps. With diagonalizer="davidson" only the npart lowest orbitals are
     computed in each iteration, warm-started from the previous ones; the full
     set of orbitals is then recovered by one dense diagonalization at the end
-    if keep_all_orbitals is True.
+    if keep_all_orbitals is True. After a converged Davidson run, the dense
+    spectrum of the final Fock matrix is also used to check that the density
+    is an aufbau (lowest-A) state; if not, a warning is issued and converged
+    is False.
 
     Any operator given as None is replaced by an empty operator of the
     appropriate rank, i.e., it does not contribute to the Hamiltonian.
@@ -230,7 +235,8 @@ def solve_HF(
                                 occupied. Only the occupied columns are returned if keep_all_orbitals
                                 is False
                               * **converged** (*bool*) -- True if the change of the density matrix
-                                dropped below eps
+                                dropped below eps (and, for Davidson, the final density is an aufbau
+                                state of its Fock matrix; otherwise a warning is issued)
     :rtype:                   tuple[jax.Array, jax.Array, bool]
     :raises ValueError:       if diagonalizer is neither "dense" nor "davidson"
     """
@@ -285,14 +291,23 @@ def solve_HF(
 
         prev_energy = energy
 
-    if keep_all_orbitals:
+    check_aufbau = converged and diagonalizer == "davidson"
+    if keep_all_orbitals or check_aufbau:
         fock_2b, fock_3b = _build_2b_and_3b_fock_matrices(
             _density, v2_idx, v2_val, w3_idx, w3_val
         )
         fock = _build_full_fock_matrix(h1_dense, fock_2b, fock_3b)
-        _, orbs = jnp.linalg.eigh(fock)
-    else:
-        orbs = occupied_orbitals
+        evals, all_orbitals = jnp.linalg.eigh(fock)
+        if check_aufbau:
+            # Davidson follows the previous occupied orbitals and can settle on a self-consistent
+            # determinant that leaves a lower Fock level empty. Tr(F rho) equals the sum of the npart
+            # lowest eigenvalues only if rho occupies a lowest-npart subspace (ties allowed).
+            excess = jnp.real(jnp.einsum("ij,ji->", fock, _density)) - jnp.sum(evals[:npart])
+            if excess > AUFBAU_TOL * eps * jnp.maximum(1.0, jnp.max(jnp.abs(fock))):
+                warnings.warn("Davidson HF converged to a density that is not an aufbau (lowest-npart) "
+                              "state of its Fock matrix; returning converged=False", stacklevel=2)
+                converged = False
+    orbs = all_orbitals if keep_all_orbitals else occupied_orbitals
 
     return energy, orbs, converged
 
