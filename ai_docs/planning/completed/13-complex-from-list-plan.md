@@ -21,7 +21,12 @@ give float64 as before. Only this; other operator-type changes are deferred.
 
 ### 1. Tests
 
+**COMPLETED**
+
 Complex Python and numpy values survive `from_list`; real and integer lists
 still give float64; `jax_adapters.one_body_from_list` round trip.
 
 ### 2. Value dtype from the input in `from_list`
+
+**COMPLETED**
+
