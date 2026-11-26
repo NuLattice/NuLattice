@@ -1,3 +1,12 @@
+"""
+Provides functions for setting up the coupled cluster equations on the lattice and solving for them
+"""
+__authors__   =  ["Thomas Papenbrock", "Maxwell Rothman", "Ben Johnson"]
+__credits__   =  ["Thomas Papenbrock", "Maxwell Rothman", "Ben Johnson"]
+__copyright__ = "(c) Thomas Papenbrock and Maxwell Rothman and Ben Johnson"
+__license__   = "BSD-3-Clause"
+__date__      = "2025-09-03"
+
 # TODO: shard or cast diis logic to cpu
 from typing import Optional
 from collections import deque
@@ -7,8 +16,151 @@ import jax.numpy as jnp
 from jax.sharding import PartitionSpec as P, NamedSharding
 
 from NuLattice.utils._jax_types import ShardingManager
+from typing import Tuple, List
+from functools import partial
+import numpy as np
+from jax.lax import with_sharding_constraint
 
-from .amplitudes import t1Iter, t2Iter
+import NuLattice.lattice as lat
+from NuLattice.utils._jax_types import (
+    OneBodyOperator,
+    TwoBodyOperator,
+    ThreeBodyOperator,
+)
+
+from . import three_body_utils as tbu
+from .ccDgrams import (
+    add_AB,
+    add_IJ,
+    add_AB_IJ,
+    cond_sharding_constraint,
+    t2_X,
+    t2_H2_ppph,
+    t2_H2_pppp,
+    t2_final_step,
+    t2_H2_dense_part1,
+    t2_H2_dense_part2,
+    t2_H2_dense_part3,
+)
+
+
+def get_fock_matrices(
+    part: int,
+    hole: int,
+    myTkin: OneBodyOperator,
+    v_phph: jnp.array,
+    v_phhh: jnp.array,
+    v_hhhh: jnp.array,
+    dtype=None,
+) -> Tuple[jnp.array, jnp.array, jnp.array]:
+    pnum = len(part)
+    hnum = len(hole)
+    n_states = pnum + hnum
+    dtype = v_phph.dtype if dtype is None else dtype
+
+    h_dense = jnp.zeros((n_states, n_states), dtype=dtype)
+    p = myTkin.indices[:, 0]
+    q = myTkin.indices[:, 1]
+    tkin_values = myTkin.values
+
+    # JAX scatter add
+    h_dense = h_dense.at[p, q].add(tkin_values)
+
+    p_idx = jnp.array(part, dtype=jnp.int32)
+    h_idx = jnp.array(hole, dtype=jnp.int32)
+
+    f_pp = h_dense[p_idx[:, None], p_idx]
+    f_ph = h_dense[p_idx[:, None], h_idx]
+    f_hh = h_dense[h_idx[:, None], h_idx]
+
+    f_pp += jnp.einsum("aibi->ab", v_phph)
+    f_ph += jnp.einsum("aibi->ab", v_phhh)
+    f_hh += jnp.einsum("aibi->ab", v_hhhh)
+
+    return f_pp, f_ph, f_hh
+
+
+def get_all_interactions(part, hole, mycontact, dtype=None):
+    part, hole = np.array(part), np.array(hole)
+    pnum, hnum = len(part), len(hole)
+    nstat = pnum + hnum
+    
+    all_indices = np.array(mycontact.indices, dtype=np.int32)
+    max_idx = np.max(all_indices)
+    
+    is_p = np.zeros(max_idx + 1, dtype=bool)
+    is_p[part] = True
+    
+    local_map = np.zeros(max_idx + 1, dtype=np.int32)
+    local_map[part] = np.arange(pnum)
+    local_map[hole] = np.arange(hnum)
+
+    # Particle = 1, Hole = 0
+    # e.g., PPHH -> 1100 = 12
+    p_bits = is_p[all_indices].astype(np.int32)
+    sector_scores = p_bits @ np.array([8, 4, 2, 1])
+    
+    local_idx = local_map[all_indices]
+    vals = np.array(mycontact.values, dtype=dtype)
+
+    # NOTE: will eventually get big for large enough L / atom
+    v_pphh = np.zeros((pnum, pnum, hnum, hnum), dtype=dtype)
+    v_phph = np.zeros((pnum, hnum, pnum, hnum), dtype=dtype)
+    v_phhh = np.zeros((pnum, hnum, hnum, hnum), dtype=dtype)
+    v_hhhh = np.zeros((hnum, hnum, hnum, hnum), dtype=dtype)
+    
+    def add_at_sector(target, score, sign_flip=None):
+        mask = (sector_scores == score)
+        if not np.any(mask):
+            return
+        
+        m_idx = local_idx[mask]
+        m_val = vals[mask]
+        
+        a, b, c, d = m_idx[:, 0], m_idx[:, 1], m_idx[:, 2], m_idx[:, 3]
+        
+        np.add.at(target, (a, b, c, d), m_val)
+        if sign_flip == "ket":
+            np.add.at(target, (b, a, c, d), -m_val)
+        elif sign_flip == "bra":
+            np.add.at(target, (a, b, d, c), -m_val)
+        elif sign_flip == "both":
+            np.add.at(target, (b, a, c, d), -m_val)
+            np.add.at(target, (a, b, d, c), -m_val)
+            np.add.at(target, (b, a, d, c), m_val)
+
+    add_at_sector(v_pphh, 12,"both") # 1100 (PPHH)
+    add_at_sector(v_phph, 10)        # 1010 (PHPH)
+    add_at_sector(v_phhh, 8, "bra")  # 1000 (PHHH)
+    add_at_sector(v_hhhh, 0, "both") # 0000 (HHHH)
+
+    def get_sparse_soa(score, flip_ket=False):
+        mask = (sector_scores == score)
+        if not np.any(mask):
+            return TwoBodyOperator(np.empty((0, 4), dtype=np.int32), np.empty(0), nstat)
+        
+        m_idx = local_idx[mask]
+        m_val = vals[mask]
+        
+        if flip_ket:
+            # Concat (a,b,c,d) with (b,a,c,d) and flip sign
+            idx = np.concatenate([m_idx, m_idx[:, [1, 0, 2, 3]]])
+            v = np.concatenate([m_val, -m_val])
+        else: # PPPP Full anti-sym
+            idx = np.concatenate([
+                m_idx,                  # abcd
+                m_idx[:, [1, 0, 2, 3]], # bacd (-)
+                m_idx[:, [0, 1, 3, 2]], # abdc (-)
+                m_idx[:, [1, 0, 3, 2]]  # badc (+)
+            ])
+            v = np.concatenate([m_val, -m_val, -m_val, m_val])
+            
+        return TwoBodyOperator(idx, v, nstat)
+
+    v_pppp = get_sparse_soa(15) # 1111
+    v_ppph = get_sparse_soa(14, flip_ket=True) # 1110
+
+    return v_pppp, v_ppph, v_pphh, v_phph, v_phhh, v_hhhh
 
 @jax.jit
 def ccsd_energy(f_ph, v_pphh, t2, t1):
@@ -49,6 +201,21 @@ def ccsd_energy(f_ph, v_pphh, t2, t1):
     return e_1 + e_2 + e_3
 
 
+def get_ref_energy(no_1b_hh, no_2b_hhhh, w_hhh_hhh=None):
+    en = 0.0
+    hnum = len(no_1b_hh)
+    for i in range(hnum):
+        en += no_1b_hh[(i, i)]
+        for j in range(hnum):
+            en -= 0.5 * no_2b_hhhh[(i, j, i, j)]
+
+    if w_hhh_hhh is not None:
+        if not isinstance(w_hhh_hhh, ThreeBodyOperator):
+            raise ValueError(f"w_hhh_hhh must be ThreeBodyOperator, but got {type(w_hhh_hhh)}")
+        en += tbu.get_3NF_Eref(w_hhh_hhh)
+    return float(en)
+
+
 @jax.jit
 def t1Init(f_ph, f_pp, f_hh, delta):
     """
@@ -67,6 +234,74 @@ def t1Init(f_ph, f_pp, f_hh, delta):
         Initial guess for T1 amplitudes.
     """
     return f_ph / (delta + (-jnp.diag(f_pp)[:, None] + jnp.diag(f_hh)[None, :]))
+
+
+@jax.jit
+def t1Iter(t1, t2, f_ph, f_pp, f_hh, v_phph, v_phhh, v_pphh, v_ppph):
+    """
+    Perform a single iteration update for the T1 (singles) amplitudes.
+
+    This function constructs the T1 residual (H1) and the effective Fock
+    intermediates (X_pp, X_hh) to solve the T1 amplitude equation using
+    a Jacobi-like update.
+
+    Parameters
+    ----------
+    t1 : jax.Array
+        Singles amplitudes. Shape: (p,h).
+    t2 : jax.Array
+        Doubles amplitudes. Shape: (p,p,h,h).
+    f_ph, f_pp, f_hh : jax.Array
+        Slices of the Fock matrix (PH, PP, and HH).
+    v_phph, v_phhh, v_pphh : jax.Array
+        Dense interaction potential slices.
+    v_ppph : tuple of (indices, values)
+        Sparse representation of the PPPH interaction.
+        `indices` is (c, d, a, k), where 'a' is the target particle index.
+
+    Returns
+    -------
+    jax.Array
+        The updated T1 amplitudes.
+
+    Notes
+    -----
+    - The function constructs effective 1-body intermediates $X_{pp}$ and $X_{hh}$
+      which include correlations from the 2-body interaction.
+    - Sparse contribution: $H1_{ai} -= 0.5 \\sum_{cdk} V_{cdak} T2_{cdki}$.
+    - The final step performs an energy denominator division for convergence.
+    """
+    indices, values = v_ppph
+    idx_c, idx_d, idx_a, idx_k = indices
+
+    H1 = f_ph
+    H1 -= jnp.einsum("akci, ck -> ai", v_phph, t1)
+    H1 += jnp.einsum("ck, acik -> ai", f_ph, t2)
+    H1 -= 0.5 * jnp.einsum("cikl, cakl -> ai", v_phhh, t2)
+    H1 += jnp.einsum("cdkl, ck, dali -> ai", v_pphh, t1, t2)
+
+    # v_ppph dgram
+    # Diagram h1[a, i] -= 0.5 * sum_{cdk} V[c,d,a,k] * T2[c,d,k,i]
+    H1 = H1.at[idx_a, :].add(-0.5 * values[:, None] * t2[idx_c, idx_d, idx_k, :])
+
+    X_hh = -f_hh
+    X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", f_ph, t1)
+    X_hh -= jnp.einsum("bijk, bj -> ki", v_phhh, t1)
+    X_hh -= jnp.einsum("cdlk, cdli -> ki", v_pphh, t2)
+    X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", v_pphh, t1, t1)
+
+    X_pp = f_pp
+    X_pp -= 0.5 * jnp.einsum("ck, ak -> ac", f_ph, t1)
+    X_pp -= 0.5 * jnp.einsum("dckl, dakl -> ac", v_pphh, t2)
+    X_pp += 0.5 * jnp.einsum("cdkl, dk, al -> ac", v_pphh, t1, t1)
+
+    # v_ppph dgram
+    X_pp = X_pp.at[idx_a, idx_d].add(-values * t1[idx_c, idx_k])
+
+    H1 += jnp.einsum("ac, ci -> ai", X_pp, t1)
+    H1 += jnp.einsum("ki, ak -> ai", X_hh, t1)
+
+    return t1 - (H1 / (jnp.diag(X_pp)[:, None] + jnp.diag(X_hh)[None, :]))
 
 
 @jax.jit
@@ -102,6 +337,40 @@ def t2Init(f_pp, f_hh, v_pphh, delta):
     )
 
 
+def t2Iter(
+    t1,
+    t2,
+    f_ph,
+    f_hh,
+    f_pp,
+    v_pppp,
+    v_phph,
+    v_phhh,
+    v_pphh,
+    v_ppph,
+    v_hhhh,
+    shard_pphh=None,
+    shard_phph=None,
+):
+    H2 = v_pphh
+
+    H2 = t2_H2_dense_part1(H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh)
+    H2 = t2_H2_dense_part2(
+        H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh, shard_phph
+    )
+    H2 = t2_H2_dense_part3(
+        H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh, shard_phph
+    )
+
+    H2 = t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh)
+    H2 = t2_H2_pppp(H2, t1, t2, v_pppp)
+
+    X_hh, X_pp = t2_X(t1, t2, f_pp, f_ph, f_hh, v_pphh)
+    t2_new = t2_final_step(t2, X_hh, X_pp, H2)
+
+    return t2_new
+
+
 @jax.jit
 def error_dot(t1_x_next, t1_x, t2_x_next, t2_x, t1_y_next, t1_y, t2_y_next, t2_y):
     e1x = t1_x_next - t1_x
@@ -117,6 +386,7 @@ def ccsd_solver(
     fock_mats,
     two_body_int,
     t1initial=None,
+    t2initial=None,
     eps=1e-8,
     maxSteps=1000,
     max_diis=10,
@@ -124,7 +394,8 @@ def ccsd_solver(
     mixing=0.5,
     verbose=False,
     ccs=False,
-    dtype=jnp.float64,
+    dtype=None,
+    eps_t=1e-8,
     sm: Optional[ShardingManager] = None,
 ):
     """
@@ -247,14 +518,14 @@ def ccsd_solver(
             t2_new = t2Iter(
                 t1,
                 t2,
-                f_pp,
                 f_ph,
                 f_hh,
+                f_pp,
                 v_pppp,
-                v_ppph,
-                v_pphh,
                 v_phph,
                 v_phhh,
+                v_pphh,
+                v_ppph,
                 v_hhhh,
                 shard_pphh,
                 shard_phph,
@@ -336,3 +607,132 @@ def ccsd_solver(
 
     print("Max iterations reached.")
     return float(energy), t1, t2
+
+
+def get_norm_ord_int(
+    thisL: int,
+    holes: List[List[int]],
+    vT1: float,
+    vS1: float,
+    str_3NF: float = 0,
+    dtype=None,
+):
+    lattice = lat.get_lattice(thisL)
+    myTkin = lat.Tkin(lattice, thisL)
+    mycontact = lat.contacts(vT1, vS1, lattice, thisL)
+    hole, part = lat.states2PHSpace(holes, thisL)
+
+    hnum, pnum = len(hole), len(part)
+    nstat = hnum + pnum
+
+    raw_2b = list(get_all_interactions(part, hole, mycontact, dtype=dtype))
+    fock_mats = list(get_fock_matrices(part, hole, myTkin, raw_2b[3], raw_2b[4], raw_2b[5]))
+
+    if str_3NF != 0:
+        op3 = lat.NNNcontact(str_3NF, lattice, thisL)
+        w_ops = tbu.get_3NF(part, hole, op3)
+
+        dum_fock = tbu.get_3NF_fock(hnum, pnum, w_ops[6], w_ops[7], w_ops[8])
+        for i in range(3):
+            fock_mats[i] += dum_fock[i]
+
+        dum_two_body = tbu.get_3NF_tbme(
+            w_ops[2],
+            w_ops[4],
+            w_ops[5],
+            w_ops[6],
+            w_ops[7],
+            w_ops[8],
+            pnum,
+            hnum,
+        )
+
+        def merge_soa(op1, op2):
+            if len(op2) == 0:
+                return op1
+            if len(op1) == 0:
+                return op2
+            new_idx = jnp.concatenate([op1.indices, op2.indices], axis=0)
+            new_vals = jnp.concatenate([op1.values, op2.values], axis=0)
+            return TwoBodyOperator(new_idx, new_vals, nstat)
+
+        raw_2b[0] = merge_soa(raw_2b[0], dum_two_body[0])
+        raw_2b[1] = merge_soa(raw_2b[1], dum_two_body[1])
+
+        for i in range(2, 6):
+            raw_2b[i] += dum_two_body[i]
+
+        vacEn = get_ref_energy(fock_mats[2], raw_2b[5], w_ops[8])
+    else:
+        vacEn = get_ref_energy(fock_mats[2], raw_2b[5], None)
+
+    return vacEn, fock_mats, raw_2b
+
+
+def get_norm_ordered_ham(
+    thisL: int,
+    holes: List[List[int]],
+    myTkin: OneBodyOperator,
+    mycontact: TwoBodyOperator,
+    my3body: Optional[ThreeBodyOperator] = None,
+    NO2B: bool = True,
+    dtype=None,
+):
+    hole, part = lat.states2PHSpace(holes, thisL)
+    hnum, pnum = len(hole), len(part)
+    nstat = pnum + hnum
+
+    # np except pppp, ppph
+    v_pppp, v_ppph, v_pphh, v_phph, v_phhh, v_hhhh = get_all_interactions(
+        part, hole, mycontact, dtype=dtype
+    )
+
+    # jnp
+    f_pp, f_ph, f_hh = get_fock_matrices(part, hole, myTkin, v_phph, v_phhh, v_hhhh)
+
+    if my3body is not None:
+        w_res = tbu.get_3NF(part, hole, my3body)
+
+        dum_fock = tbu.get_3NF_fock(hnum, pnum, w_res[6], w_res[7], w_res[8])
+        f_pp += dum_fock[0]
+        f_ph += dum_fock[1]
+        f_hh += dum_fock[2]
+
+        # returns pppp, ppph, pphh, phph, phhh, hhhh
+        dum_2b = tbu.get_3NF_tbme(
+            w_res[2], # dense
+            w_res[4], # dense
+            w_res[5], # dense
+            w_res[6], # dense
+            w_res[7], # dense
+            w_res[8], # dense
+            pnum,
+            hnum,
+        )
+
+        def merge_ops(op1, op2):
+            if len(op2) == 0:
+                return op1
+            if len(op1) == 0:
+                return op2
+            new_idx = jnp.concatenate([op1.indices, op2.indices], axis=0)
+            new_vals = jnp.concatenate([op1.values, op2.values], axis=0)
+            return TwoBodyOperator(new_idx, new_vals, nstat)
+
+        v_pppp = merge_ops(v_pppp, dum_2b[0])
+        v_ppph = merge_ops(v_ppph, dum_2b[1])
+
+        v_pphh += dum_2b[2]
+        v_phph += dum_2b[3]
+        v_phhh += dum_2b[4]
+        v_hhhh += dum_2b[5]
+
+        vacEn = get_ref_energy(f_hh, v_hhhh, w_res[8])
+    else:
+        vacEn = get_ref_energy(f_hh, v_hhhh, None)
+
+    two_body = [v_pppp, v_ppph, v_pphh, v_phph, v_phhh, v_hhhh]
+    fock = [f_pp, f_ph, f_hh]
+
+    NO2B_stuff = vacEn, fock, two_body
+    return NO2B_stuff if (NO2B or my3body is None) else (NO2B_stuff, w_res)

@@ -1,3 +1,12 @@
+"""
+Provides functions for all of the coupled cluster diagrams
+"""
+__authors__   =  ["Maxwell Rothman", "Ben Johnson"]
+__credits__   =  ["Maxwell Rothman", "Ben Johnson"]
+__copyright__ = "(c) Maxwell Rothman and Ben Johnson"
+__license__   = "BSD-3-Clause"
+__date__      = "2025-07-26"
+
 # TODO: align mesh and contraction indices optimally
 from functools import partial
 
@@ -36,74 +45,6 @@ def cond_sharding_constraint(tensor, shard):
     if shard is not None:
         return with_sharding_constraint(tensor, shard)
     return tensor
-
-
-@jax.jit
-def t1Iter(t1, t2, f_ph, f_pp, f_hh, v_phph, v_phhh, v_pphh, v_ppph):
-    """
-    Perform a single iteration update for the T1 (singles) amplitudes.
-
-    This function constructs the T1 residual (H1) and the effective Fock
-    intermediates (X_pp, X_hh) to solve the T1 amplitude equation using
-    a Jacobi-like update.
-
-    Parameters
-    ----------
-    t1 : jax.Array
-        Singles amplitudes. Shape: (p,h).
-    t2 : jax.Array
-        Doubles amplitudes. Shape: (p,p,h,h).
-    f_ph, f_pp, f_hh : jax.Array
-        Slices of the Fock matrix (PH, PP, and HH).
-    v_phph, v_phhh, v_pphh : jax.Array
-        Dense interaction potential slices.
-    v_ppph : tuple of (indices, values)
-        Sparse representation of the PPPH interaction.
-        `indices` is (c, d, a, k), where 'a' is the target particle index.
-
-    Returns
-    -------
-    jax.Array
-        The updated T1 amplitudes.
-
-    Notes
-    -----
-    - The function constructs effective 1-body intermediates $X_{pp}$ and $X_{hh}$
-      which include correlations from the 2-body interaction.
-    - Sparse contribution: $H1_{ai} -= 0.5 \\sum_{cdk} V_{cdak} T2_{cdki}$.
-    - The final step performs an energy denominator division for convergence.
-    """
-    indices, values = v_ppph
-    idx_c, idx_d, idx_a, idx_k = indices
-
-    H1 = f_ph
-    H1 -= jnp.einsum("akci, ck -> ai", v_phph, t1)
-    H1 += jnp.einsum("ck, acik -> ai", f_ph, t2)
-    H1 -= 0.5 * jnp.einsum("cikl, cakl -> ai", v_phhh, t2)
-    H1 += jnp.einsum("cdkl, ck, dali -> ai", v_pphh, t1, t2)
-
-    # v_ppph dgram
-    # Diagram h1[a, i] -= 0.5 * sum_{cdk} V[c,d,a,k] * T2[c,d,k,i]
-    H1 = H1.at[idx_a, :].add(-0.5 * values[:, None] * t2[idx_c, idx_d, idx_k, :])
-
-    X_hh = -f_hh
-    X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", f_ph, t1)
-    X_hh -= jnp.einsum("bijk, bj -> ki", v_phhh, t1)
-    X_hh -= jnp.einsum("cdlk, cdli -> ki", v_pphh, t2)
-    X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", v_pphh, t1, t1)
-
-    X_pp = f_pp
-    X_pp -= 0.5 * jnp.einsum("ck, ak -> ac", f_ph, t1)
-    X_pp -= 0.5 * jnp.einsum("dckl, dakl -> ac", v_pphh, t2)
-    X_pp += 0.5 * jnp.einsum("cdkl, dk, al -> ac", v_pphh, t1, t1)
-
-    # v_ppph dgram
-    X_pp = X_pp.at[idx_a, idx_d].add(-values * t1[idx_c, idx_k])
-
-    H1 += jnp.einsum("ac, ci -> ai", X_pp, t1)
-    H1 += jnp.einsum("ki, ak -> ai", X_hh, t1)
-
-    return t1 - (H1 / (jnp.diag(X_pp)[:, None] + jnp.diag(X_hh)[None, :]))
 
 
 @jax.jit
@@ -564,35 +505,3 @@ def t2_H2_dense_part3(
 
 # NOTE: must not jit to avoid bad XLA --> big mallocs
 # split kernels to keep it tight and clean
-def t2Iter(
-    t1,
-    t2,
-    f_pp,
-    f_ph,
-    f_hh,
-    v_pppp,
-    v_ppph,
-    v_pphh,
-    v_phph,
-    v_phhh,
-    v_hhhh,
-    shard_pphh,
-    shard_phph,
-):
-    H2 = v_pphh
-
-    H2 = t2_H2_dense_part1(H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh)
-    H2 = t2_H2_dense_part2(
-        H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh, shard_phph
-    )
-    H2 = t2_H2_dense_part3(
-        H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh, shard_phph
-    )
-
-    H2 = t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh)
-    H2 = t2_H2_pppp(H2, t1, t2, v_pppp)
-
-    X_hh, X_pp = t2_X(t1, t2, f_pp, f_ph, f_hh, v_pphh)
-    t2_new = t2_final_step(t2, X_hh, X_pp, H2)
-
-    return t2_new
