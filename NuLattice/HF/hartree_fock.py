@@ -21,22 +21,22 @@ Array = jax.Array
 EigenSolver = Literal["dense", "davidson"]
 
 
-def init_density(number_of_states: int, hole_indices: list[int], dtype=None) -> Array:
+def init_density(nstat: int, hole: list[int], dtype=None) -> Array:
     """
-    creates a density matrix of dimension number_of_states x number_of_states given the hole information
+    creates a density matrix of dimension nstat x nstat given the hole information
 
-    :param number_of_states: dimension of single-particle basis
-    :type number_of_states:  int
-    :param hole_indices:     list of occupied single-particle states, as numbers from 0 ... A-1
-    :type hole_indices:      list[int]
+    :param nstat: dimension of single-particle basis
+    :type nstat:  int
+    :param hole:     list of occupied single-particle states, as numbers from 0 ... A-1
+    :type hole:      list[int]
     :param dtype:            data type of returned object
     :type dtype:             jax.numpy.dtype, i.e., jnp.float64 or jnp.complex128
     :return:                 density matrix where hole states are occupied (1) and all others not (0)
-    :rtype:                  jax.Array((number_of_states,number_of_states), dtype=float)
+    :rtype:                  jax.Array((nstat,nstat), dtype=float)
     """
-    density = jnp.zeros((number_of_states, number_of_states), dtype=dtype)
-    hole_indices = jnp.array(hole_indices)
-    density = density.at[hole_indices, hole_indices].set(1.0)
+    density = jnp.zeros((nstat, nstat), dtype=dtype)
+    hole = jnp.array(hole)
+    density = density.at[hole, hole].set(1.0)
     return density
 
 
@@ -44,7 +44,7 @@ def HF_energy(
     op1: OneBodyOperator | None,
     op2: TwoBodyOperator | None,
     op3: ThreeBodyOperator | None,
-    density: Array,
+    dens: Array,
 ) -> Array:
     """
     Computes the Hartree-Fock energy for a given density and Hamiltonian consisting
@@ -62,19 +62,19 @@ def HF_energy(
     :type op2:      TwoBodyOperator or None
     :param op3:     sparse three-body operator
     :type op3:      ThreeBodyOperator or None
-    :param density: density matrix (same shape as the dense form of op1)
-    :type density:  jax.Array((:,:), dtype=float or complex)
+    :param dens:    density matrix (same shape as the dense form of op1)
+    :type dens:     jax.Array((:,:), dtype=float or complex)
     :return:        Hartree-Fock energy
     :rtype:         jax.Array((), dtype=float)
     """
     if op1 is None:
-        op1 = OneBodyOperator.empty(len(density))
+        op1 = OneBodyOperator.empty(len(dens))
     if op2 is None:
-        op2 = TwoBodyOperator.empty(len(density))
+        op2 = TwoBodyOperator.empty(len(dens))
     if op3 is None:
-        op3 = ThreeBodyOperator.empty(len(density))
+        op3 = ThreeBodyOperator.empty(len(dens))
     energy = evaluate_slater_determinant_expectation_value(
-        op1, op2, op3, density, force_real=False
+        op1, op2, op3, dens, force_real=False
     )
 
     if jnp.abs(jnp.imag(energy)) > 1e-4:
@@ -138,7 +138,7 @@ def make_HF_ham(
     op1: OneBodyOperator | None,
     op2: TwoBodyOperator | None,
     op3: ThreeBodyOperator | None,
-    density: Array,
+    dens: Array,
 ) -> Array:
     """
     takes Hamiltonian consisting of one-body operator op1, two-body operator op2,
@@ -153,21 +153,21 @@ def make_HF_ham(
     :type op2:      TwoBodyOperator or None
     :param op3:     sparse three-body operator
     :type op3:      ThreeBodyOperator or None
-    :param density: density matrix (same shape as the dense form of op1)
-    :type density:  jax.Array((:,:), dtype=float or complex)
+    :param dens:    density matrix (same shape as the dense form of op1)
+    :type dens:     jax.Array((:,:), dtype=float or complex)
     :return:        matrix in the shape of op1 and density that is the Hartree-Fock Hamiltonian
     :rtype:         jax.Array((:,:), dtype=float or complex)
     """
     if op1 is None:
-        op1 = OneBodyOperator.empty(len(density))
+        op1 = OneBodyOperator.empty(len(dens))
     if op2 is None:
-        op2 = TwoBodyOperator.empty(len(density))
+        op2 = TwoBodyOperator.empty(len(dens))
     if op3 is None:
-        op3 = ThreeBodyOperator.empty(len(density))
+        op3 = ThreeBodyOperator.empty(len(dens))
 
-    fock = jnp.asarray(op1.to_dense().astype(density.dtype))
-    fock += _contract_2nf(op2, density)
-    fock += 0.5 * _contract_3nf(op3, density)
+    fock = jnp.asarray(op1.to_dense().astype(dens.dtype))
+    fock += _contract_2nf(op2, dens)
+    fock += 0.5 * _contract_3nf(op3, dens)
     return fock
 
 
@@ -175,7 +175,7 @@ def solve_HF(
     op1: OneBodyOperator | None,
     op2: TwoBodyOperator | None,
     op3: ThreeBodyOperator | None,
-    density: Array,
+    dens: Array,
     mix: float = 0.5,
     eps: float = 1e-8,
     max_iter: int = 100,
@@ -203,8 +203,8 @@ def solve_HF(
     :type op2:                TwoBodyOperator or None
     :param op3:               sparse three-body operator
     :type op3:                ThreeBodyOperator or None
-    :param density:           initial density matrix (same shape as the dense form of op1)
-    :type density:            jax.Array((:,:), dtype=float or complex)
+    :param dens:              initial density matrix (same shape as the dense form of op1)
+    :type dens:               jax.Array((:,:), dtype=float or complex)
     :param mix:               parameter used in the mixing: mix*new_density + (1-mix)*old_density
     :type mix:                float
     :param eps:               convergence criterion for the change of the density matrix
@@ -237,14 +237,14 @@ def solve_HF(
         raise ValueError("diagonalizer must be 'davidson' or 'dense'")
 
     if op1 is None:
-        op1 = OneBodyOperator.empty(len(density))
+        op1 = OneBodyOperator.empty(len(dens))
     if op2 is None:
-        op2 = TwoBodyOperator.empty(len(density))
+        op2 = TwoBodyOperator.empty(len(dens))
     if op3 is None:
-        op3 = ThreeBodyOperator.empty(len(density))
+        op3 = ThreeBodyOperator.empty(len(dens))
 
     h1_dense, v2_idx, v2_val, w3_idx, w3_val, _density = _prepare_inputs(
-        op1, op2, op3, density, sm
+        op1, op2, op3, dens, sm
     )
 
     prev_energy = 0.0
