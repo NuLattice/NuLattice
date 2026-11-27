@@ -20,4 +20,8 @@ Pareto runs (Ne20); planned as its own small upstream PR.
 
 ### 1. Test: 20 distinct holes for L = 3, 4; five alpha clusters
 
+**COMPLETED**
+
 ### 2. Add `ref_20Ne_gs`
+
+**COMPLETED**
