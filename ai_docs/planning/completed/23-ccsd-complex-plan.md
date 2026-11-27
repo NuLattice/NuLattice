@@ -21,11 +21,19 @@ conjugates where the reference has them, complex-safe DIIS.
 
 ### 1. Test correction
 
+**COMPLETED**
+
 The complex normal-ordering comparison must call the reference with
 `dtype=complex` (otherwise the reference itself drops Im).
 
 ### 2. Complex values through setup and solver (dtype plumbing)
 
+**COMPLETED**
+
 ### 3. Conjugates in energy, T1 and T2 diagrams as in the reference
 
+**COMPLETED**
+
 ### 4. Complex-safe DIIS
+
+**COMPLETED**
