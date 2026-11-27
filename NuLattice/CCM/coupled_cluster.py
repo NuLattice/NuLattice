@@ -538,11 +538,11 @@ def ccsd_solver(
                 shard_pphh,
                 shard_phph,
             )
-            t2 = t2 + mixing * (t2_new - t2)
+            t2 = t2_new + mixing * (t2 - t2_new)
             del t2_new
 
         # NOTE: update t1 AFTER t2 updates
-        t1 = t1 + mixing * (t1_new - t1)
+        t1 = t1_new + mixing * (t1 - t1_new)
         del t1_new
 
         energy = ccsd_energy(f_ph, v_pphh, t2, t1)
