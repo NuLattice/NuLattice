@@ -419,6 +419,8 @@ def ccsd_solver(
         Two-body interaction blocks (v_pppp, v_ppph, v_pphh, v_phph, v_phhh, v_hhhh).
     t1initial : jax.Array, optional
         Starting guess for T1 amplitudes. If None, uses T1Init.
+    t2initial : jax.Array, optional
+        Starting guess for T2 amplitudes. If None, uses T2Init (zeros if ccs).
     eps : float
         Convergence threshold for the energy difference between iterations.
     maxSteps : int
@@ -486,16 +488,16 @@ def ccsd_solver(
         shard_pphh = NamedSharding(sm.mesh, P("nodes", "gpus", None, None))
         shard_phph = NamedSharding(sm.mesh, P("nodes", None, "gpus", None))
 
-    t1 = (
-        t1Init(f_ph, f_pp, f_hh, delta)
-        if t1initial is None
-        else jnp.zeros_like(t1initial, dtype)  # possible source of memory issue
-    )
-    t2 = (
-        jnp.zeros_like(v_pphh)  # zeros_like should shard like pphh
-        if (ccs or t1initial is not None)
-        else t2Init(f_pp, f_hh, v_pphh, delta)
-    )
+    if t1initial is None:
+        t1 = t1Init(f_ph, f_pp, f_hh, delta)
+    else:
+        t1 = jnp.asarray(t1initial) if sm is None else sm.prepare(t1initial)
+    if ccs:
+        t2 = jnp.zeros_like(v_pphh)  # zeros_like should shard like pphh
+    elif t2initial is not None:
+        t2 = jnp.asarray(t2initial) if sm is None else sm.prepare(t2initial)
+    else:
+        t2 = t2Init(f_pp, f_hh, v_pphh, delta)
 
     if max_diis > 0:
         diis_t1 = deque(maxlen=max_diis + 1)
