@@ -97,6 +97,7 @@ def get_all_interactions(part, hole, mycontact, dtype=None):
     # Pairs are stored with i1<i2 by global index, so a hole-particle pair can be stored
     # hole-first; swap it to (p,h) with one sign flip per swapped pair, as the reference does
     vals = np.array(mycontact.values, dtype=dtype)
+    dtype = vals.dtype  # blocks follow the values (complex stays complex)
     for first, second in ((0, 1), (2, 3)):
         swap = ~is_p[all_indices[:, first]] & is_p[all_indices[:, second]]
         all_indices[np.ix_(swap, [first, second])] = all_indices[np.ix_(swap, [second, first])]
