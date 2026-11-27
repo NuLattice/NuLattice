@@ -114,8 +114,9 @@ def test_ccs_matches_reference():
 
 
 @pytest.mark.parametrize("path", ["nan", "divergent"])
-def test_divergence_returns_last_iterate(path):
-    """NaN start and divergent start return (energy, t1, t2): energy is the CCSD energy of the returned amplitudes."""
+def test_divergence_returns_last_iterate(capsys, path):
+    """NaN start and divergent start return (energy, t1, t2): energy is the CCSD energy of the returned amplitudes;
+    the solver does not claim to have reached the maximum number of iterations."""
     _, (_, fock, two_body) = _hams("contact", "ref_4He_gs")
     t1 = jax_cc.t1Init(fock[1], fock[0], fock[2], 0)
     t2 = jax_cc.t2Init(fock[0], fock[2], two_body[2], 0)
@@ -127,6 +128,7 @@ def test_divergence_returns_last_iterate(path):
         energy, t1_out, t2_out = result
         assert abs(float(energy)) > 1e10
         assert float(jax_cc.ccsd_energy(fock[1], two_body[2], t2_out, t1_out)) == pytest.approx(float(energy), rel=1e-12)
+    assert "Max iterations reached" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("max_steps", [500, 3], ids=["converged", "max_steps"])
@@ -149,10 +151,16 @@ def test_deuteron_complex_equals_exact_diagonalization():
 
 
 def test_iteration_count_matches_reference(capsys):
-    """Deuteron contact (|E_corr| < 1, where |dE|/|E| and |dE|/max(1,|E|) differ): same number of steps as the reference."""
-    (_, f_r, v_r), (_, f_j, v_j) = _hams("contact", "ref_2H_gs")
-    reference_cc.ccsd_solver(f_r, v_r, eps=1e-8, maxSteps=500, delta=0.5, verbose=True, sparse=True)
+    """He4, contacts (-40,-40): |E_corr| = 0.40 < 1, where |dE|/|E| and |dE|/max(1,|E|) stop at
+    different steps (28 vs 26); no DIIS and eps_t = inf isolate the energy criterion. Same number of
+    steps as the reference."""
+    tkin, contacts, _ = hamiltonians.contact_hamiltonian(L, -40.0, -40.0)
+    ref = hamiltonians.reference_state("ref_4He_gs")
+    _, f_r, v_r = reference_cc.get_norm_ordered_ham(L, ref, tkin, contacts, None, sparse=True)
+    _, f_j, v_j = jax_cc.get_norm_ordered_ham(L, ref, *jax_operators(tkin, contacts, [], NSTAT))
+    kwargs = dict(eps=1e-8, eps_t=np.inf, maxSteps=500, max_diis=0, verbose=True)
+    reference_cc.ccsd_solver(f_r, v_r, sparse=True, **kwargs)
     expected = max(_energies(capsys.readouterr().out))
-    jax_cc.ccsd_solver(f_j, v_j, eps=1e-8, maxSteps=500, delta=0.5, verbose=True)
+    jax_cc.ccsd_solver(f_j, v_j, **kwargs)
     actual = max(_energies(capsys.readouterr().out))
     assert actual == expected
