@@ -220,7 +220,7 @@ def get_ref_energy(no_1b_hh, no_2b_hhhh, w_hhh_hhh=None):
         if not isinstance(w_hhh_hhh, ThreeBodyOperator):
             raise ValueError(f"w_hhh_hhh must be ThreeBodyOperator, but got {type(w_hhh_hhh)}")
         en += tbu.get_3NF_Eref(w_hhh_hhh)
-    return float(en)
+    return np.real_if_close(en)
 
 
 @jax.jit
