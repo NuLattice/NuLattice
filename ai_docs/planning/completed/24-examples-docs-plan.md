@@ -22,8 +22,16 @@ reference; the HF benchmark's assert works with numpy 2.5 (`np.round`);
 
 ### 1. HF example and benchmark
 
+**COMPLETED**
+
 ### 2. CCSD examples, reproduction scripts and benchmarks
+
+**COMPLETED**
 
 ### 3. Notebooks (same code-cell edits)
 
+**COMPLETED**
+
 ### 4. Docs
+
+**COMPLETED**
