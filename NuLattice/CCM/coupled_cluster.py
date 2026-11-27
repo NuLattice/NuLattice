@@ -620,7 +620,7 @@ def ccsd_solver(
         prevEnergy = energy
 
     print("Max iterations reached.")
-    return float(energy), t1, t2
+    return energy, t1, t2
 
 
 def get_norm_ord_int(
