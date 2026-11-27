@@ -25,14 +25,28 @@ divergence/NaN (CC-12) and of the energy as an array (CC-13). Tests are in
 
 ### 1. Initial amplitudes (CC-11)
 
+**COMPLETED**
+
 ### 2. Mixing convention (CC-10)
+
+**COMPLETED**
 
 ### 3. Relative energy criterion (CC-15)
 
+**COMPLETED**
+
 ### 4. DIIS subspace size (CC-9)
+
+**COMPLETED**
 
 ### 5. Amplitude stopping rule `eps_t`
 
+**COMPLETED**
+
 ### 6. Divergence/NaN returns the last iterate (CC-12)
 
+**COMPLETED**
+
 ### 7. Energy returned as array (CC-13)
+
+**COMPLETED**
