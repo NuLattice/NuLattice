@@ -438,6 +438,9 @@ def ccsd_solver(
         If True, restricts the calculation to Singles only (CCS).
     dtype : jnp.dtype
         Floating point precision (default: float64).
+    eps_t : float
+        Converged only if also the largest change of the unmixed amplitude update
+        (max norm over t1 and t2) is below eps_t.
     sm : ShardingManager, optional
         A distributed orchestration object used to shard and prepare 
         data across multiple devices.
@@ -521,6 +524,8 @@ def ccsd_solver(
             v_pphh,
             v_ppph,
         )
+        # largest change of the unmixed update (amplitude stopping rule)
+        amp = jnp.max(jnp.abs(t1_new - t1), initial=0.0)
 
         if not ccs:
             t2_new = t2Iter(
@@ -538,6 +543,7 @@ def ccsd_solver(
                 shard_pphh,
                 shard_phph,
             )
+            amp = jnp.maximum(amp, jnp.max(jnp.abs(t2_new - t2), initial=0.0))
             t2 = t2_new + mixing * (t2 - t2_new)
             del t2_new
 
@@ -551,7 +557,7 @@ def ccsd_solver(
         if verbose:
             print(f"Step {step + 1}: {energy} difference = {diff}")
 
-        if (energy == 0 and prevEnergy == 0) or diff < eps:
+        if ((energy == 0 and prevEnergy == 0) or diff < eps) and amp < eps_t:
             return energy, t1, t2
 
         # NOTE: end of physics step
