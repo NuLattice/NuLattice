@@ -164,3 +164,22 @@ def test_iteration_count_matches_reference(capsys):
     jax_cc.ccsd_solver(f_j, v_j, **kwargs)
     actual = max(_energies(capsys.readouterr().out))
     assert actual == expected
+
+
+def test_energy_per_iteration_matches_reference_complex(capsys):
+    """Genuinely complex Hermitian blocks (P=6, H=3), max_diis 4: the energies of steps 0..12 (two DIIS
+    extrapolations) equal the reference's (abs 1e-10: same algorithm, float64, CPU)."""
+    from NuLattice.utils._jax_types import TwoBodyOperator
+    from tests.NuLattice.CCM.test_ccsd_iteration import _random_inputs
+
+    blocks, fock, _, _ = _random_inputs(seed=11, dtype=complex)
+    two_body = [blocks[k] for k in ccsd.BLOCKS]
+    reference_cc.ccsd_solver(list(fock), [b.copy() for b in two_body], eps=0.0, eps_t=0.0, maxSteps=12, max_diis=4,
+                             verbose=True, sparse=False, dtype=complex)
+    expected = re.findall(r"Step (\d+): \(?([-+0-9.eEj()]+)", capsys.readouterr().out)
+    ops = [TwoBodyOperator(ccsd.coo(two_body[i])[0].T, ccsd.coo(two_body[i])[1], 9) for i in (0, 1)]
+    jax_cc.ccsd_solver(list(fock), ops + two_body[2:], eps=0.0, eps_t=0.0, maxSteps=12, max_diis=4, verbose=True)
+    actual = re.findall(r"Step (\d+): \(?([-+0-9.eEj()]+)", capsys.readouterr().out)
+    assert len(expected) == len(actual) == 13
+    for (k, e), (_, a) in zip(expected, actual):
+        assert complex(a.strip("()")) == pytest.approx(complex(e.strip("()")), abs=1e-10), f"step {k}"
