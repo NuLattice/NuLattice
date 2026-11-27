@@ -546,12 +546,12 @@ def ccsd_solver(
         del t1_new
 
         energy = ccsd_energy(f_ph, v_pphh, t2, t1)
-        diff = abs(energy - prevEnergy) / max(1.0, abs(energy))
+        diff = abs(energy - prevEnergy) / abs(energy)
 
         if verbose:
             print(f"Step {step + 1}: {energy} difference = {diff}")
 
-        if diff < eps:
+        if (energy == 0 and prevEnergy == 0) or diff < eps:
             return energy, t1, t2
 
         # NOTE: end of physics step
