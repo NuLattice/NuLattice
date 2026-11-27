@@ -202,9 +202,9 @@ def ccsd_energy(f_ph, v_pphh, t2, t1):
     - e2: 0.25 * v_{abij} * t_{abij} (Doubles contribution)
     - e3: 0.5 * v_{abij} * t_{ai} * t_{bj} (Singles-coupling contribution)
     """
-    e_1 = jnp.einsum("ai,ai->", f_ph, t1)
-    e_2 = 0.25 * jnp.einsum("abij,abij->", v_pphh, t2)
-    e_3 = 0.5 * jnp.einsum("abij,ai,bj->", v_pphh, t1, t1)
+    e_1 = jnp.einsum("ai,ai->", jnp.conj(f_ph), t1)
+    e_2 = 0.25 * jnp.einsum("abij,abij->", jnp.conj(v_pphh), t2)
+    e_3 = 0.5 * jnp.einsum("abij,ai,bj->", jnp.conj(v_pphh), t1, t1)
     return e_1 + e_2 + e_3
 
 
@@ -283,27 +283,27 @@ def t1Iter(t1, t2, f_ph, f_pp, f_hh, v_phph, v_phhh, v_pphh, v_ppph):
 
     H1 = f_ph
     H1 -= jnp.einsum("akci, ck -> ai", v_phph, t1)
-    H1 += jnp.einsum("ck, acik -> ai", f_ph, t2)
-    H1 -= 0.5 * jnp.einsum("cikl, cakl -> ai", v_phhh, t2)
-    H1 += jnp.einsum("cdkl, ck, dali -> ai", v_pphh, t1, t2)
+    H1 += jnp.einsum("ck, acik -> ai", jnp.conj(f_ph), t2)
+    H1 -= 0.5 * jnp.einsum("cikl, cakl -> ai", jnp.conj(v_phhh), t2)
+    H1 += jnp.einsum("cdkl, ck, dali -> ai", jnp.conj(v_pphh), t1, t2)
 
     # v_ppph dgram
     # Diagram h1[a, i] -= 0.5 * sum_{cdk} V[c,d,a,k] * T2[c,d,k,i]
-    H1 = H1.at[idx_a, :].add(-0.5 * values[:, None] * t2[idx_c, idx_d, idx_k, :])
+    H1 = H1.at[idx_a, :].add(-0.5 * jnp.conj(values)[:, None] * t2[idx_c, idx_d, idx_k, :])
 
     X_hh = -f_hh
-    X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", f_ph, t1)
-    X_hh -= jnp.einsum("bijk, bj -> ki", v_phhh, t1)
-    X_hh -= 0.5 * jnp.einsum("cdlk, cdli -> ki", v_pphh, t2)
-    X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", v_pphh, t1, t1)
+    X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", jnp.conj(f_ph), t1)
+    X_hh -= jnp.einsum("bijk, bj -> ki", jnp.conj(v_phhh), t1)
+    X_hh -= 0.5 * jnp.einsum("cdlk, cdli -> ki", jnp.conj(v_pphh), t2)
+    X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", jnp.conj(v_pphh), t1, t1)
 
     X_pp = f_pp
-    X_pp -= 0.5 * jnp.einsum("ck, ak -> ac", f_ph, t1)
-    X_pp -= 0.5 * jnp.einsum("dckl, dakl -> ac", v_pphh, t2)
-    X_pp += 0.5 * jnp.einsum("cdkl, dk, al -> ac", v_pphh, t1, t1)
+    X_pp -= 0.5 * jnp.einsum("ck, ak -> ac", jnp.conj(f_ph), t1)
+    X_pp -= 0.5 * jnp.einsum("dckl, dakl -> ac", jnp.conj(v_pphh), t2)
+    X_pp += 0.5 * jnp.einsum("cdkl, dk, al -> ac", jnp.conj(v_pphh), t1, t1)
 
     # v_ppph dgram
-    X_pp = X_pp.at[idx_a, idx_d].add(-values * t1[idx_c, idx_k])
+    X_pp = X_pp.at[idx_a, idx_d].add(-jnp.conj(values) * t1[idx_c, idx_k])
 
     H1 += jnp.einsum("ac, ci -> ai", X_pp, t1)
     H1 += jnp.einsum("ki, ak -> ai", X_hh, t1)
