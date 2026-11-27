@@ -615,7 +615,7 @@ def ccsd_solver(
 
         if abs(energy) > 1e10 or jnp.isnan(energy):
             print("Diverged.")
-            break
+            return energy, t1, t2
 
         prevEnergy = energy
 
