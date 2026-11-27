@@ -562,16 +562,16 @@ def ccsd_solver(
             diis_t2.append(t2)
 
             if len(diis_t1) == max_diis + 1:
-                size = max_diis
+                size = max_diis - 1  # as the reference: the oldest error vector is dropped
                 B = jnp.zeros((size, size), dtype=dtype)
 
                 for x in range(size):
                     for y in range(x, size):
                         val = error_dot(
-                            diis_t1[x + 1], diis_t1[x],
-                            diis_t2[x + 1], diis_t2[x],
-                            diis_t1[y + 1], diis_t1[y],
-                            diis_t2[y + 1], diis_t2[y],
+                            diis_t1[x + 2], diis_t1[x + 1],
+                            diis_t2[x + 2], diis_t2[x + 1],
+                            diis_t1[y + 2], diis_t1[y + 1],
+                            diis_t2[y + 2], diis_t2[y + 1],
                         )
 
                         B = B.at[x, y].set(val)
@@ -593,9 +593,9 @@ def ccsd_solver(
                     t2_new_diis = jnp.zeros_like(t2)
 
                     for k in range(size):
-                        t1_new_diis += c[k] * diis_t1[k + 1]
+                        t1_new_diis += c[k] * diis_t1[k + 2]
                         if not ccs:
-                            t2_new_diis += c[k] * diis_t2[k + 1]
+                            t2_new_diis += c[k] * diis_t2[k + 2]
 
                     t1, t2 = t1_new_diis, t2_new_diis
 
