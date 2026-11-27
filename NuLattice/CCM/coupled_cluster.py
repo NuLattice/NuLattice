@@ -386,7 +386,7 @@ def error_dot(t1_x_next, t1_x, t2_x_next, t2_x, t1_y_next, t1_y, t2_y_next, t2_y
     e1y = t1_y_next - t1_y
     e2y = t2_y_next - t2_y
 
-    return jnp.sum(e1x * e1y) + jnp.sum(e2x * e2y)
+    return jnp.sum(jnp.conj(e1x) * e1y) + jnp.sum(jnp.conj(e2x) * e2y)
 
 
 def ccsd_solver(
@@ -570,7 +570,8 @@ def ccsd_solver(
 
             if len(diis_t1) == max_diis + 1:
                 size = max_diis - 1  # as the reference: the oldest error vector is dropped
-                B = jnp.zeros((size, size), dtype=dtype)
+                diis_dtype = dtype if dtype is not None else jnp.result_type(t1, t2)  # complex amplitudes: complex DIIS
+                B = jnp.zeros((size, size), dtype=diis_dtype)
 
                 for x in range(size):
                     for y in range(x, size):
@@ -583,15 +584,15 @@ def ccsd_solver(
 
                         B = B.at[x, y].set(val)
                         if x != y:
-                            B = B.at[y, x].set(val)
+                            B = B.at[y, x].set(jnp.conj(val))
 
                 B = B / (jnp.max(jnp.abs(B)) + 1e-16)
 
-                A = -jnp.ones((size + 1, size + 1), dtype=dtype)
+                A = -jnp.ones((size + 1, size + 1), dtype=diis_dtype)
                 A = A.at[:size, :size].set(B)
                 A = A.at[size, size].set(0.0)
 
-                rhs = jnp.zeros(size + 1, dtype=dtype)
+                rhs = jnp.zeros(size + 1, dtype=diis_dtype)
                 rhs = rhs.at[size].set(-1.0)
 
                 try:
