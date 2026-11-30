@@ -24,3 +24,5 @@ cases keep all 13 steps.
 ## Implementation steps
 
 ### 1. Test update: steps 0..10 for max_diis = 10
+
+**COMPLETED**
