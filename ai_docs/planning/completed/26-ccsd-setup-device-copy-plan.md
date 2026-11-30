@@ -23,3 +23,5 @@ effect is GPU memory only); the evidence goes into the commit message.
 ## Implementation steps
 
 ### 1. `jax.device_put(v_phph)` before the phph trace
+
+**COMPLETED**
