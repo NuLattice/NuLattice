@@ -444,6 +444,7 @@ class ShardingManager:
         :type spec:   jax.sharding.PartitionSpec or None
         :return:      the array, placed on the mesh with the chosen sharding
         :rtype:       jax.Array
+        :raises ValueError: if the mesh does not divide the length of a sharded axis
         """
         r = rank if rank is not None else arr.ndim
 
@@ -456,6 +457,19 @@ class ShardingManager:
                 spec = P(("nodes", "gpus"), *([None] * (r - 1)))
             else:
                 spec = P("nodes", "gpus", *([None] * (r - 2)))
+
+        for axis, (names, length) in enumerate(zip(spec, arr.shape)):
+            if names is None:
+                continue
+            names = names if isinstance(names, tuple) else (names,)
+            ndev = int(np.prod([self.mesh.shape[name] for name in names]))
+            if length % ndev:
+                raise ValueError(
+                    f"cannot shard an array of shape {tuple(arr.shape)} on the {self.num_nodes} x {self.num_gpus} "
+                    f"device mesh: axis {axis} has length {length}, which is not divisible by the {ndev} "
+                    f"devices along mesh axes {names}. CCSD shards the particle and hole state axes of its blocks, "
+                    "HF the lists of operator matrix elements; choose a ShardingManager(num_nodes, num_gpus) whose "
+                    "mesh divides these lengths (padding is not implemented)")
 
         sharding = NamedSharding(self.mesh, spec)
 
