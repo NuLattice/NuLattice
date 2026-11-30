@@ -66,3 +66,21 @@ def test_iteration_has_no_full_size_hermiticity_temporaries():
             jnp.zeros((n, npart), dtype=jnp.float64), "davidson", 10)
     temp = hf._iterate_hf_equations.lower(*args).compile().memory_analysis().temp_size_in_bytes
     assert temp < 4.0 * 8 * n * n, f"temp = {temp / (8 * n * n):.2f} n^2 doubles"
+
+
+def test_solve_HF_accepts_all_zero_operator_list():
+    """A three-body list whose stored elements are all zero (cE = 0 switches the 3NF off) is Hermitian:
+    solve_HF accepts it and gives the energy without a three-body operator (rel 1e-12)."""
+    from NuLattice._reference import lattice as ref_lat
+
+    L = 2
+    n = hamiltonians.nstat(L)
+    t, c, _ = hamiltonians.contact_hamiltonian(L, -1.5, -1.0)
+    w_zero = ref_lat.NNNcontact(0.0, ref_lat.get_lattice(L), L)
+    assert w_zero and all(row[6] == 0.0 for row in w_zero)
+    op1, op2, op3 = operators.jax_operators(t, c, w_zero, n)
+    dens = init_density(n, hamiltonians.holes("ref_4He_gs", L))
+    e_zero, _, ok_zero = solve_HF(op1, op2, op3, dens, eps=1e-10, max_iter=200)
+    e_none, _, ok_none = solve_HF(op1, op2, None, dens, eps=1e-10, max_iter=200)
+    assert ok_zero and ok_none
+    assert float(e_zero) == pytest.approx(float(e_none), rel=1e-12)
