@@ -24,6 +24,12 @@ and imported unchanged here.
 
 ### 1. Tests: max_iter = 0 returns the initial state (reference and JAX)
 
+**COMPLETED**
+
 ### 2. Import the reference fix from `fix/hf-max-iter-zero`
 
+**COMPLETED**
+
 ### 3. JAX: return the initial state for max_iter < 1
+
+**COMPLETED**
