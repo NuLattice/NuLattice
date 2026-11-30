@@ -24,4 +24,8 @@ divides them (padding is not implemented). Same exception type as before.
 
 ### 1. Tests: the message names the quantities and the remedy
 
+**COMPLETED**
+
 ### 2. Check the sharded axes in `prepare` before placing the array
+
+**COMPLETED**
