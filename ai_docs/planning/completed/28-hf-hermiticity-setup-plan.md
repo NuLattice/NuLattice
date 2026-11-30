@@ -31,4 +31,8 @@ per-iteration check, which only probes the densities that occur.
 
 ### 1. Tests: compiled iteration temp memory below 4 n^2 doubles; non-Hermitian initial density rejected
 
+**COMPLETED**
+
 ### 2. Check operator lists and initial density in `solve_HF`; remove the per-iteration check
+
+**COMPLETED**
