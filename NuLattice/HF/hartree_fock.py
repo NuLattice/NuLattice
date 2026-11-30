@@ -217,7 +217,9 @@ def solve_HF(
     :type mix:                float
     :param eps:               convergence criterion for the change of the density matrix
     :type eps:                float
-    :param max_iter:          maximum number of HF iterations
+    :param max_iter:          maximum number of HF iterations; for max_iter < 1 no iteration is done
+                              and the initial state is returned (energy of dens, natural orbitals of
+                              dens with the occupied ones first, converged False)
     :type max_iter:           int
     :param davidson_max_iter: number of subspace expansion steps taken by the Davidson solver
     :type davidson_max_iter:  int
@@ -268,6 +270,14 @@ def solve_HF(
     prev_energy = 0.0
     converged = False
     npart = int(jnp.real(jnp.trace(_density)).round())
+
+    if max_iter < 1:
+        # no iteration: the initial state, i.e., the energy of the initial density and its natural
+        # orbitals (largest occupation first, so that the first npart columns span the occupied space)
+        fock_2b, fock_3b = _build_2b_and_3b_fock_matrices(_density, v2_idx, v2_val, w3_idx, w3_val)
+        energy = _compute_hf_energy_from_fock_matrices(_density, h1_dense, fock_2b, fock_3b)
+        natural_orbitals = jnp.linalg.eigh(_density)[1][:, ::-1]
+        return energy, natural_orbitals if keep_all_orbitals else natural_orbitals[:, :npart], False
 
     occupied_orbitals = _guess_occupied_orbitals_from_density(_density, npart)
 
