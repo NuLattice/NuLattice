@@ -23,4 +23,11 @@ subspace by the plain residuals, Y = R.
 
 ### 1. Test: one expansion step equals a Rayleigh-Ritz oracle in span{X, R}
 
+**COMPLETED**
+
 ### 2. Use Y = R in `davidson_eigh`
+
+**COMPLETED**
+
+Also decided by Matthias: the complex warm-start tolerance in test_iteration_edges.py 2e-5 -> 4e-5
+(as in his WIP) and the iteration temp-memory limit 4.0 -> 4.5 n^2 (CPU estimate; GPU peak unchanged).
