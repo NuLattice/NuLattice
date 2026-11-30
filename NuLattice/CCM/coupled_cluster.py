@@ -73,7 +73,7 @@ def get_fock_matrices(
     f_ph = h_dense[p_idx[:, None], h_idx]
     f_hh = h_dense[h_idx[:, None], h_idx]
 
-    f_pp += jnp.einsum("aibi->ab", v_phph)
+    f_pp += jnp.einsum("aibi->ab", jax.device_put(v_phph))  # one device copy; jnp.einsum on the numpy block makes two under jax 0.7.1
     f_ph += jnp.einsum("aibi->ab", v_phhh)
     f_hh += jnp.einsum("aibi->ab", v_hhhh)
 
