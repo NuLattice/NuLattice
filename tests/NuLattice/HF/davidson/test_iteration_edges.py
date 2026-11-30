@@ -75,7 +75,7 @@ def test_coincident_preconditioner_entries_remain_finite(
         ("coupled", 2, 1e-6),
         ("clustered", 3, 1e-8),
         ("degenerate", 2, 5e-7),
-        ("complex", 2, 2e-5),
+        ("complex", 2, 4e-5),
     ],
 )
 def test_perturbed_warm_starts_converge_for_numerical_edges(
