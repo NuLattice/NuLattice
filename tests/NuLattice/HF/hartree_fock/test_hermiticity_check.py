@@ -41,3 +41,28 @@ def test_solve_HF_accepts_hermitian_input():
     t, v, w = hamiltonians.random_complex_hamiltonian(N, seed=5)
     op1, op2, op3 = operators.jax_operators(t, v, w, N)
     solve_HF(op1, op2, op3, init_density(N, list(range(A)), dtype=jnp.complex128), max_iter=5)
+
+
+@pytest.mark.parametrize("diagonalizer", ["dense", "davidson"])
+def test_solve_HF_rejects_non_hermitian_density(diagonalizer):
+    """A non-Hermitian initial density (one off-diagonal element without its partner) raises ValueError."""
+    t, v, w = hamiltonians.random_complex_hamiltonian(N, seed=5)
+    op1, op2, op3 = operators.jax_operators(t, v, w, N)
+    dens = init_density(N, list(range(A)), dtype=jnp.complex128).at[0, 4].add(1e-3j)
+    with pytest.raises(ValueError, match="not Hermitian"):
+        solve_HF(op1, op2, op3, dens, max_iter=5, diagonalizer=diagonalizer)
+
+
+def test_iteration_has_no_full_size_hermiticity_temporaries():
+    """The compiled Davidson HF iteration at n = 512 needs less than 4 n^2 doubles of XLA temp memory, i.e.
+    the hermiticity check does not build the full Fock matrix and its adjoint in every iteration (about
+    5.1 n^2 with such a check, 3.2 n^2 without; Davidson HF of O16 at L = 20 has to fit one GCD)."""
+    from NuLattice.HF import hartree_fock as hf
+
+    n, npart = 512, 16
+    square = jnp.zeros((n, n), dtype=jnp.float64)
+    args = (square, square, jnp.zeros((1000, 4), dtype=jnp.int32), jnp.zeros(1000, dtype=jnp.float64),
+            jnp.zeros((1000, 6), dtype=jnp.int32), jnp.zeros(1000, dtype=jnp.float64), npart, 0.7,
+            jnp.zeros((n, npart), dtype=jnp.float64), "davidson", 10)
+    temp = hf._iterate_hf_equations.lower(*args).compile().memory_analysis().temp_size_in_bytes
+    assert temp < 4.0 * 8 * n * n, f"temp = {temp / (8 * n * n):.2f} n^2 doubles"
