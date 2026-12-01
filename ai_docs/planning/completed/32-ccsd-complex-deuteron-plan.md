@@ -24,3 +24,5 @@ Tolerances unchanged.
 ## Implementation steps
 
 ### 1. Test update: phase-transformed smeared deuteron vs exact diagonalization
+
+**COMPLETED**
