@@ -22,3 +22,5 @@ this test (inputs on the CPU device); limit unchanged.
 ## Implementation steps
 
 ### 1. Test update: CPU inputs for the memory estimate
+
+**COMPLETED**
