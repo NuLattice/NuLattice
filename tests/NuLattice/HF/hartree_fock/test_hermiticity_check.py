@@ -54,17 +54,24 @@ def test_solve_HF_rejects_non_hermitian_density(diagonalizer):
 
 
 def test_iteration_has_no_full_size_hermiticity_temporaries():
-    """The compiled Davidson HF iteration at n = 512 needs less than 4.5 n^2 doubles of XLA temp memory, i.e.
+    """The compiled Davidson HF iteration at n = 512 needs less than 4.5 n^2 doubles of XLA temp memory (CPU
+    backend estimate, also on GPU nodes), i.e.
     the hermiticity check does not build the full Fock matrix and its adjoint in every iteration (about
     5.1 n^2 with such a check; 3.2 n^2 without it with the Davidson preconditioner, 4.1 n^2 without it and
     without the preconditioner; Davidson HF of O16 at L = 20 has to fit one GCD)."""
+    import jax
+
     from NuLattice.HF import hartree_fock as hf
 
+    try:
+        cpu = jax.devices("cpu")[0]  # the CPU estimate also on GPU nodes (inputs committed to the CPU)
+    except RuntimeError:
+        pytest.skip("CPU backend not available")
     n, npart = 512, 16
-    square = jnp.zeros((n, n), dtype=jnp.float64)
-    args = (square, square, jnp.zeros((1000, 4), dtype=jnp.int32), jnp.zeros(1000, dtype=jnp.float64),
-            jnp.zeros((1000, 6), dtype=jnp.int32), jnp.zeros(1000, dtype=jnp.float64), npart, 0.7,
-            jnp.zeros((n, npart), dtype=jnp.float64), "davidson", 10)
+    on_cpu = lambda shape, dtype=jnp.float64: jax.device_put(jnp.zeros(shape, dtype=dtype), cpu)
+    square = on_cpu((n, n))
+    args = (square, square, on_cpu((1000, 4), jnp.int32), on_cpu(1000), on_cpu((1000, 6), jnp.int32), on_cpu(1000),
+            npart, 0.7, on_cpu((n, npart)), "davidson", 10)
     temp = hf._iterate_hf_equations.lower(*args).compile().memory_analysis().temp_size_in_bytes
     assert temp < 4.5 * 8 * n * n, f"temp = {temp / (8 * n * n):.2f} n^2 doubles"
 
