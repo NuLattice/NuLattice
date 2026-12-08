@@ -120,7 +120,7 @@ def get_3NF(part, hole, my3body):
                 bra_signs = [1, -1]
                 
             elif bra == ("h", "h", "h"):
-                vint = w_pph_hhh
+                vint = w_phh_hhh
                 bra_perms = [[d, e, f], [e, d, f], [f, e, d], [d, f, e], [e, f, d], [f, d, e]]
                 bra_signs = [1, -1, -1, -1, 1, 1]
             else:
