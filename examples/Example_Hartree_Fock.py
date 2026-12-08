@@ -5,6 +5,7 @@ sys.path.append(str(pathlib.Path(__file__).parent / ".."))
 import NuLattice.HF.hartree_fock as hf
 import NuLattice.lattice as lat
 import NuLattice.references as ref
+from NuLattice.utils._jax_types import OneBodyOperator, TwoBodyOperator, ThreeBodyOperator
 
 # Initialize lattice
 thisL = 5   #L*L*L lattice
@@ -46,7 +47,9 @@ eps=1.e-8
 mix = 0.7
 max_iter=100
 verbose = True
-erg, trafo, conv = hf.solve_HF(myTkin, mycontact, my3body, dens,
+erg, trafo, conv = hf.solve_HF(OneBodyOperator.from_list(myTkin, nstat),
+                               TwoBodyOperator.from_list(mycontact, nstat),
+                               ThreeBodyOperator.from_list(my3body, nstat), dens,
                                mix=mix, eps=eps, max_iter=max_iter, verbose=verbose)
 
 if conv:

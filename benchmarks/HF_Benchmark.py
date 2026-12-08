@@ -3,6 +3,7 @@ sys.path.append(str(pathlib.Path(__file__).parent))
 sys.path.append(str(pathlib.Path(__file__).parent / ".."))
 import numpy as np
 import NuLattice.HF.hartree_fock as hf
+from NuLattice.utils._jax_types import OneBodyOperator, TwoBodyOperator
 
 ## HF check
 
@@ -49,7 +50,8 @@ mix = 0.8
 max_iter=100
 verbose = True
 h3b=[] #we have no 3-body force
-erg, trafo, conv = hf.solve_HF(h1b, h2b, h3b, dens,
+erg, trafo, conv = hf.solve_HF(OneBodyOperator.from_list(h1b, nstat), TwoBodyOperator.from_list(h2b, nstat),
+                               None, dens,
                                mix=mix, eps=eps, max_iter=max_iter, verbose=verbose)
 
 if conv:
@@ -58,5 +60,5 @@ if conv:
 else:
     print("HF did not converge")
     
-assert np.abs(E_HF_check - round(erg,ndigit)) < 10.0**(-ndigit), "energies do not agree" 
+assert np.abs(E_HF_check - np.round(erg,ndigit)) < 10.0**(-ndigit), "energies do not agree" 
 

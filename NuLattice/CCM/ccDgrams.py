@@ -1,584 +1,508 @@
 """
 Provides functions for all of the coupled cluster diagrams
 """
-__authors__   =  ["Maxwell Rothman", "Ben Johnson"]
-__credits__   =  ["Maxwell Rothman", "Ben Johnson"]
-__copyright__ = "(c) Maxwell Rothman and Ben Johnson"
+__authors__   =  ["Maxwell Rothman", "Ben Johnson", "Vivek Booshan"]
+__credits__   =  ["Maxwell Rothman", "Ben Johnson", "Vivek Booshan"]
+__copyright__ = "(c) Maxwell Rothman and Ben Johnson and Vivek Booshan"
 __license__   = "BSD-3-Clause"
 __date__      = "2025-07-26"
 
-import numpy as np
-from opt_einsum import contract
+# TODO: align mesh and contraction indices optimally
+from functools import partial
 
-def v_ppph_dgrams(v_ppph, t1, t2, dtype = None):
-    """
-    Calculates all 6 of the diagrams that use v_ppph using the fact that it is sparse
-
-    :param v_ppph:  nonzeroes of the two body interaction matrix V^{ab}_{ck}
-    :type v_ppph:   list[(int, int, int, int, float)]
-    :param t1:      T1 matrix t_i^a
-    :type t1:       numpy array
-    :param t2:      T2 matrix t_{ij}^{ab}
-    :type t2:       numpy array
-    :param dtype:   Optional; dtype of numpy arrays
-    :type dtype:    dtype
-    :return:        The result of the 6 diagrams that contribute to t1 and t2
-    :rtype:         list[numpy array]
-    """
-    pnum = np.shape(t1)[0]
-    hnum = np.shape(t1)[1]
-    ret0 = np.zeros((pnum, hnum),dtype=dtype)
-    ret1 = np.zeros((pnum, pnum),dtype=dtype)
-    ret2 = np.zeros((pnum, pnum, hnum, hnum),dtype=dtype)
-    ret3 = np.zeros((pnum, pnum),dtype=dtype)
-    ret4 = np.zeros((pnum, pnum, hnum, hnum),dtype=dtype)
-    ret5 = np.zeros((pnum, hnum, hnum, hnum),dtype=dtype)
-    ret6 = np.zeros((pnum, hnum, hnum, hnum),dtype=dtype)
-    doubleT1 = contract('ci, dj ->cdij', t1, t1)
-    for vals in v_ppph:
-        c, d, a, k, v = vals
-        ret2[c, d, :, k] += v * t1[a, :]
-        v = np.conj(v)
-        ret1[a, d] -= v * t1[c, k]
-        ret3[d, a] += v * t1[c, k]
-        ret0[a, :] -= 0.5 * v * t2[c, d, k, :]
-        
-        ret4[a, d, :, k] += v * t1[c, :]
-        ret5[a, :, :, k] += v * t2[c, d, :, :]
-        ret6[a, :, :, k] += v * doubleT1[c, d, :, :]
-    return ret0, ret1, ret2, ret3, ret4, ret5, ret6
-
-#All of the diagrams that appear in t1
-def dgram_akci_ck(v_phph, t1):
-    """
-    Calculates -V^{ak}_{ci}t^{c}_{k}
-
-    :param v_phph:  two body interaction matrix V^{ai}_{bj}
-    :type v_phph:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - contract('akci, ck -> ai', v_phph, t1)
-
-def dgram_ck_acik(f_ph, t2):
-    """
-    Calculates f^{c}_{k}t^{ac}_{ik}
-
-    :param f_ph:  Fock matrix f^{a}_{i}
-    :type f_ph:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return contract('ck, acik -> ai', np.conj(f_ph), t2)
-
-def dgram_cikl_cakl(v_phhh, t2):
-    """
-    Calculates -0.5 * V^{ci}_{kl}t^{ca}_{kl}
-
-    :param v_phhh:  two body interaction matrix V^{ai}_{jk}
-    :type v_phhh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('cikl, cakl -> ai', np.conj(v_phhh), t2)
-
-def dgram_cdkl_ck_dali(v_pphh, t1, t2):
-    """
-    Calculates V^{cd}_{kl}t^{c}_{k}t^{da}_{li}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return contract('cdkl, ck, dali -> ai', np.conj(v_pphh), t1, t2, optimize = 'greedy')
-
-def dgram_ck_ci(f_ph, t1):
-    """
-    Calculates -0.5 * f^{c}_{k}t^{c}_{i}
-
-    :param f_ph:  Fock matrix f^{a}_{i}
-    :type f_ph:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('ck, ci -> ki', np.conj(f_ph), t1)
-
-def dgram_ck_ak(f_ph, t1):
-    """
-    Calculates -0.5 * f^{c}_{k}t^{a}_{k}
-
-    :param f_ph:  Fock matrix f^{a}_{i}
-    :type f_ph:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('ck, ak -> ac', np.conj(f_ph), t1)
-
-def dgram_bijk_bj(v_phhh, t1):
-    """
-    Calculates -V^{bi}_{jk}t^{b}_{j}
-
-    :param v_phhh:  two body interaction matrix V^{bi}_{jk}
-    :type v_phhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - contract('bijk, bj -> ki', np.conj(v_phhh), t1)
-
-def dgram_cdlk_cdli(v_pphh, t2):
-    """
-    Calculates -0.5 * V^{cd}_{lk}t^{cd}_{li}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('cdlk, cdli -> ki', np.conj(v_pphh), t2)
-
-def dgram_dckl_dakl(v_pphh, t2):
-    """
-    Calculates -0.5 * V^{dc}_{kl}t^{da}_{kl}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('dckl, dakl -> ac', np.conj(v_pphh), t2)
-
-def dgram_cdlk_cl_di(v_pphh, t1):
-    """
-    Calculates -0.5 * V^{cd}_{lk}t^{c}_{l}t^{d}_{i}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('cdlk, cl, di -> ki',np.conj(v_pphh), t1, t1, optimize = 'greedy')
-
-def dgram_cdkl_dk_al(v_pphh, t1):
-    """
-    Calculates 0.5 * V^{cd}_{kl}t^{d}_{k}t^{a}_{l}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return + 0.5 * contract('cdkl, dk, al -> ac',np.conj(v_pphh), t1, t1, optimize = 'greedy')
-
-def pAB(val):
-    """
-    Permutator for ab
-
-    :param val:     array to be permutated over
-    :type val:      numpy array
-    :return:        val^{ab}_{ij} - val^{ba}_{ij}
-    :rtype:         numpy array
-    """
-    return val - contract('abij -> baij', val)
-
-def pIJ(val):
-    """
-    Permutator for ij
-
-    :param val:     array to be permutated over
-    :type val:      numpy array
-    :return:        val^{ab}_{ij} - val^{ab}_{ji}
-    :rtype:         numpy array
-    """
-    return val - contract('abij -> abji', val)
-
-def v_pppp_dgrams(v_pppp, t1, t2, dtype = None):
-    """
-    Calculates both of the diagrams that use v_pppp using the fact that it is sparse
-
-    :param v_pppp:  nonzeroes of the two body interaction matrix V^{ab}_{cd}
-    :type v_pppp:   list[(int, int, int, int, float)]
-    :param t1:      T1 matrix t_i^a
-    :type t1:       numpy array
-    :param t2:      T2 matrix t_{ij}^{ab}
-    :type t2:       numpy array
-    :param dtype:   Optional; dtype of numpy arrays
-    :type dtype:    dtype
-    :return:        The result of the two diagrams that contribute to t2
-    :rtype:         numpy array, numpy array
-    """
-    hnum = np.shape(t1)[1]
-    pnum = np.shape(t1)[0]
-    ret1 = np.zeros((pnum, pnum,hnum, hnum),dtype=dtype)
-    ret2 = np.zeros((pnum, pnum,hnum, hnum),dtype=dtype)
-    doubleT1 = contract('ci, dj ->cdij', t1, t1)
-    for val in v_pppp:
-        a, b, c, d, v = val
-        ret1[a, b, :, :] += v * t2[c, d, :, :]
-        ret2[a, b, :, :] += v * doubleT1[c, d, : , :]
-    return ret1, ret2
-
-#All of the diagrams that appear in t2
-def dgram_klij_abkl(v_hhhh, t2):
-    """
-    Calculates 0.5 * V^{kl}_{ij}t^{ab}_{kl}
-
-    :param v_hhhh:  two body interaction matrix V^{kl}_{ij}
-    :type v_hhhh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * contract('klij, abkl -> abij', v_hhhh, t2)
-
-def dgram_bkcj_acik(v_phph, t2):
-    """
-    Calculates -P(ij)P(ab)V^{bk}_{cj}t^{cb}_{ik}
-
-    :param v_phph:  two body interaction matrix V^{bk}_{cj}
-    :type v_phph:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - pIJ(pAB(contract('bkcj, acik -> abij', v_phph, t2)))
-
-def dgram_bkij_ak(v_phhh, t1):
-    """
-    Calculates P(ab)V^{bk}_{ij}t^{a}_{k}
-
-    :param v_phhh:  two body interaction matrix V^{bk}_{ij}
-    :type v_phhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return pAB(contract('bkij, ak -> abij', v_phhh, t1))
-
-def dgram_cdkl_acik_dblj(v_pphh, t2):
-    """
-    Calculates 0.5 * P(ij)P(ab)V^{cd}_{kl}t^{ac}_{ik}t^{db}_{lj}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * pIJ(pAB(contract('cdkl, acik, dblj -> abij', np.conj(v_pphh), t2, t2, optimize="greedy")))
-
-def dgram_cdkl_cdij_abkl(v_pphh, t2):
-    """
-    Calculates 0.25 * P(ab)V^{cd}_{kl}t^{cd}_{ij}t^{ab}_{kl}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{ij}
-    :type v_pphh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.25 * contract('cdkl, cdij, abkl -> abij', np.conj(v_pphh), t2, t2, optimize="greedy")
+import jax
+import jax.numpy as jnp
+from jax.lax import with_sharding_constraint
 
-def dgram_klij_ak_bl(v_hhhh, t1):
-    """
-    Calculates - 0.5 * P(ab)V^{kl}_{ij}t^{a}_{k}t^{b}_{l}
-
-    :param v_hhhh:  two body interaction matrix V^{kl}_{ij}
-    :type v_hhhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * pAB(contract('klij, ak, bl -> abij', v_hhhh, t1, t1, optimize="greedy"))
-
-def dgram_bkci_ak_cj(v_phph, t1):
-    """
-    Calculates - P(ij)P(ab)V^{bk}_{ci}t^{a}_{k}t^{c}_{j}
-
-    :param v_phph:  two body interaction matrix V^{ai}_{bj}
-    :type v_phph:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - pAB(pIJ(contract('bkci, ak, cj -> abij', v_phph, t1, t1, optimize="greedy")))
-
-def dgram_cikl_ck_ablj(v_phhh, t1, t2):
-    """
-    Calculates - P(ij)V^{ci}_{kl}t^{c}_{k}t^{ab}_{lj}
-
-    :param v_phhh:  two body interaction matrix V^{ai}_{jk}
-    :type v_phhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - pIJ(contract('cikl, ck, ablj -> abij', np.conj(v_phhh), t1, t2, optimize="greedy"))
-
-def dgram_da_dbij(v_ppph_res, t2):
-    """
-    Calculates - P(ab)X^d_at^{db}_{ij}
-
-    :param v_ppph_res:  intermediate result 3 from :meth:`v_ppph_dgrams`
-    :type v_ppph_res:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - pAB(contract('da, dbij -> abij', v_ppph_res, t2))
-
-def dgram_acik_bcjk(v_ppph_res, t2):
-    """
-    Calculates - P(ij)P(ab)X^{ac}_{ij}t^{bc}_{jk}
-
-    :param v_ppph_res:  intermediate result 4 from :meth:`v_ppph_dgrams`
-    :type v_ppph_res:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return pIJ(pAB(contract('acik, bcjk -> abij', v_ppph_res, t2)))
-
-def dgram_cikl_al_bcjk(v_phhh, t1, t2):
-    """
-    Calculates - P(ij)P(ab)V^{ci}_{kl}t^{a}_{l}t^{bc}_{jk}
-
-    :param v_phhh:  two body interaction matrix V^{ai}_{jk}
-    :type v_phhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - pIJ(pAB(contract('cikl, al, bcjk -> abij', np.conj(v_phhh), t1, t2, optimize="greedy")))
-
-def dgram_cjkl_ci_abkl(v_phhh, t1, t2):
-    """
-    Calculates 0.5 * P(ij)V^{cj}_{kl}t^{c}_{i}t^{ab}_{kl}
-
-    :param v_phhh:  two body interaction matrix V^{ai}_{jk}
-    :type v_phhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * pIJ(contract('cjkl, ci, abkl -> abij', np.conj(v_phhh), t1, t2, optimize="greedy"))
-
-#note that these two functions have the same indices, but are 
-#from two different diagrams, and that is because I factor out 
-#parts of them when calculating the v_ppph diagrams
-def dgram_bijk_ak1(v_ppph_res, t1):
-    """
-    Calculates 0.5 * P(ab)X^{bi}_{jk}t^{a}_{k}
-
-    :param v_ppph_res:  intermediate result 5 from :meth:`v_ppph_dgrams`
-    :type v_ppph_res:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * pAB(contract('bijk, ak -> abij', v_ppph_res, t1))
-
-def dgram_bijk_ak2(v_ppph_res, t1):
-    """
-    Calculates 0.5 * P(ij)P(ab)X^{bi}_{jk}t^{a}_{k}
-
-    :param v_ppph_res:  intermediate result 6 from :meth:`v_ppph_dgrams`
-    :type v_ppph_res:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * pIJ(pAB(contract('bijk, ak -> abij', v_ppph_res, t1)))
-
-def dgram_cjkl_ci_ak_bl(v_phhh, t1):
-    """
-    Calculates 0.5 * P(ij)P(ab)V^{cj}_{kl}t^{c}_{i}t^{a}_{k}t^{b}_{l}
-
-    :param v_phhh:  two body interaction matrix V^{ai}_{jk}
-    :type v_phhh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.5 * pIJ(pAB(contract('cjkl, ci, ak, bl -> abij', np.conj(v_phhh), t1, t1, t1, optimize="greedy")))
 
-def dgram_cdkl_ci_dj_abkl(v_pphh, t1, t2):
-    """
-    Calculates 0.25 * P(ij)V^{cd}_{kl}t^{c}_{i}t^{d}_{j}t^{ab}_{kl}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.25 * pIJ(contract('cdkl, ci, dj, abkl -> abij', np.conj(v_pphh), t1, t1 ,t2, optimize="greedy"))
-
-def dgram_cdkl_ak_bl_cdij(v_pphh, t1, t2):
-    """
-    Calculates 0.25 * P(ab)V^{cd}_{kl}t^{a}_{k}t^{b}_{l}t^{cd}_{ij}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.25 * pAB(contract('cdkl, ak, bl, cdij -> abij', np.conj(v_pphh), t1, t1 ,t2, optimize="greedy"))
-
-def dgram_cdkl_ci_bl_adkj(v_pphh, t1, t2):
-    """
-    Calculates P(ij)P(ab)V^{cd}_{kl}t^{c}_{i}t^{b}_{l}t^{ad}_{kj}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return pIJ(pAB(contract('cdkl, ci, bl, adkj -> abij', np.conj(v_pphh), t1, t1, t2, optimize="greedy")))
-
-def dgram_cdkl_ci_ak_dj_bl(v_pphh, t1):
-    """
-    Calculates 0.25 * P(ij)P(ab)V^{cd}_{kl}t^{c}_{i}t^{a}_{k}t^{d}_{j}t^{b}_{l}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return 0.25 * pIJ(pAB(contract('cdkl, ci, ak, dj, bl -> abij', np.conj(v_pphh), t1, t1, t1, t1, optimize="greedy")))
-
-def dgram_cdkl_bdkl(v_pphh, t2):
-    """
-    Calculates -0.5 * V^{cd}_{kl}t^{bd}_{kl}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('cdkl, bdkl -> bc', np.conj(v_pphh), t2)
-
-def dgram_cdkl_cdjl(v_pphh, t2):
-    """
-    Calculates -0.5 * V^{cd}_{kl}t^{cd}_{jl}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t2:      T^{ab}_{ij} from the coupled cluster equations
-    :type t2:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - 0.5 * contract('cdkl, cdjl -> kj', np.conj(v_pphh), t2)
-
-def dgram_ck_bk(f_ph, t1):
-    """
-    Calculates - * f^{c}_{k}t^{b}_{k}
-
-    :param f_ph:  Fock matrix f^{a}_{i}
-    :type f_ph:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - contract('ck, bk -> bc', np.conj(f_ph), t1)
-
-def dgram_ck_cj(f_ph, t1):
-    """
-    Calculates - * f^{c}_{k}t^{c}_{j}
-
-    :param f_ph:  Fock matrix f^{a}_{i}
-    :type f_ph:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - contract('ck, cj -> kj', np.conj(f_ph), t1)
-
-def dgram_cdlk_cl_dj(v_pphh, t1):
-    """
-    Calculates -V^{cd}_{kl}t^{c}_{l}t^{d}_{j}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - contract('cdlk, cl, dj -> kj', np.conj(v_pphh), t1, t1, optimize="greedy")
-
-def dgram_cdlk_dk_bl(v_pphh, t1):
-    """
-    Calculates -V^{cd}_{kl}t^{d}_{k}t^{b}_{l}
-
-    :param v_pphh:  two body interaction matrix V^{ab}_{jk}
-    :type v_pphh:   numpy array
-    :param t1:      T^{a}_{i} from the coupled cluster equations
-    :type t1:       numpy array
-    :return:        result of the contraction
-    :rtype:         numpy array
-    """
-    return - contract('cdlk, dk, bl -> bc', np.conj(v_pphh), t1, t1, optimize="greedy")
+@jax.jit
+def add_AB(target, val):
+    """target inplace mutation of AB permutation of val"""
+    return target.at[:].add(val - val.transpose(1, 0, 2, 3))
+
+
+@jax.jit
+def add_IJ(target, val):
+    """target inplace mutation of IJ permutation of val"""
+    return target.at[:].add(val - val.transpose(0, 1, 3, 2))
+
+
+@jax.jit
+def add_AB_IJ(target, val):
+    """
+    target assignment of AB(IJ()) permutation of val
+
+    val - val(ji) - val(ba) + val(ba, ji)
+    """
+    # NOTE: must be (a - b) - (c - d)!!! otherwise memory err holding all 4
+    return target.at[:].add(
+        (val - val.transpose(0, 1, 3, 2))
+        - (val.transpose(1, 0, 2, 3) - val.transpose(1, 0, 3, 2))
+    )
+
+
+def cond_sharding_constraint(tensor, shard):
+    if shard is not None:
+        return with_sharding_constraint(tensor, shard)
+    return tensor
+
+
+@jax.jit
+def t2_X(t1, t2, f_pp, f_ph, f_hh, v_pphh):
+    """
+    Construct the effective 1-body intermediates (X_hh, X_pp) for the T2 update.
+
+    These intermediates (sometimes called "chi" or "Fock-like" intermediates)
+    renormalize the occupied and virtual orbital energies with information
+    from the T-amplitudes and the 2-body potential.
+
+    Parameters
+    ----------
+    t1 : jax.Array
+        Singles amplitudes.
+    t2 : jax.Array
+        Doubles amplitudes.
+    f_pp, f_ph, f_hh : jax.Array
+        Fock matrix slices.
+    v_pphh : jax.Array
+        The Particle-Particle-Hole-Hole potential slice.
+
+    Returns
+    -------
+    X_hh : jax.Array
+        Effective hole-hole intermediate. Shape: (h, h).
+    X_pp : jax.Array
+        Effective particle-particle intermediate. Shape: (p, p).
+    """
+    X_hh = -f_hh
+    X_hh -= 0.5 * jnp.einsum("cdkl, cdjl -> kj", jnp.conj(v_pphh), t2)
+    X_hh -= jnp.einsum("ck, cj -> kj", jnp.conj(f_ph), t1)
+    X_hh -= jnp.einsum("cdlk, cl, dj -> kj", jnp.conj(v_pphh), t1, t1)
+
+    X_pp = f_pp
+    X_pp -= 0.5 * jnp.einsum("cdkl, bdkl -> bc", jnp.conj(v_pphh), t2)
+    X_pp -= jnp.einsum("ck, bk -> bc", jnp.conj(f_ph), t1)
+    X_pp -= jnp.einsum("cdlk, dk, bl -> bc", jnp.conj(v_pphh), t1, t1)
+    return X_hh, X_pp
+
+
+@partial(jax.jit, static_argnames=("shard_pphh",))
+def t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh):
+    """
+    Compute T2 residual contributions from the sparse PPPH interaction.
+
+    This function implements specific diagrammatic contributions where
+    three particles and one hole are involved in the interaction vertex.
+
+    Parameters
+    ----------
+    H2 : jax.Array
+        Current T2 residual tensor.
+    t1 : jax.Array
+        Singles amplitudes.
+    t2 : jax.Array
+        Doubles amplitudes.
+    v_ppph : tuple of (indices, values)
+        Sparse PPPH potential. Indices: (c, d, a, k).
+    shard_pphh : bool
+        Static sharding flag.
+
+    Returns
+    -------
+    jax.Array
+        Updated T2 residual.
+
+    Notes
+    -----
+    - Diagram 2: Direct coupling of V and T1 into the ppph sector.
+    - Diagram 3: Modification of T2 particle lines by a V*T1 intermediate.
+    - Diagram 4: Ring-like coupling between a sparse vertex and T2.
+    - Diagram 5 & 6: Triple-excitation mimics where T1 and T2 are
+      coordinated by the sparse vertex.
+    """
+    indices, values = v_ppph
+    idx_c, idx_d, idx_a, idx_k = indices
+    pnum, hnum = t1.shape
+
+    # Diagram 2
+    # NOTE: cannot do permutation cuz term_2.ndim == 2
+    term_2 = values[:, None] * t1[idx_a, :]  # (nnz, hnum)
+    H2 = H2.at[idx_c, idx_d, :, idx_k].add(term_2)
+    H2 = H2.at[idx_c, idx_d, idx_k, :].add(-term_2)
+
+    # Diagram 3
+    vc = jnp.conj(values)
+    d3_v = jnp.zeros((pnum, pnum), dtype=vc.dtype).at[idx_d, idx_a].add(vc * t1[idx_c, idx_k])
+    d3_int = jnp.einsum("da, dbij -> abij", d3_v, t2)
+    d3_int = cond_sharding_constraint(d3_int, shard_pphh)
+    H2 = add_AB(H2, -d3_int)
+
+    # Diagram 4
+    d4_v = (
+        jnp.zeros_like(H2)
+        .at[idx_a, idx_d, :, idx_k]
+        .add(vc[:, None] * t1[idx_c, :])
+    )
+    d4_int = jnp.einsum("acik, bcjk -> abij", d4_v, t2)
+    d4_int = cond_sharding_constraint(d4_int, shard_pphh)
+    H2 = add_AB_IJ(H2, d4_int)
+
+    # Diagram 5
+    d5_v = (
+        jnp.zeros((pnum, hnum, hnum, hnum), dtype=vc.dtype)
+        .at[idx_a, :, :, idx_k]
+        .add(vc[:, None, None] * t2[idx_c, idx_d, :, :])
+    )
+    d5_int = jnp.einsum("bijk, ak -> abij", d5_v, t1)
+    d5_int = cond_sharding_constraint(d5_int, shard_pphh)
+    H2 = add_AB(H2, 0.5 * d5_int)
+
+    # Diagram 6
+    t1_c = t1[idx_c, :]
+    t1_d = t1[idx_d, :]
+    d6_v = (
+        jnp.zeros((pnum, hnum, hnum, hnum), dtype=vc.dtype)
+        .at[idx_a, :, :, idx_k]
+        .add(vc[:, None, None] * (t1_c[:, :, None] * t1_d[:, None, :]))
+    )
+    d6_int = jnp.einsum("bijk, ak -> abij", d6_v, t1)
+    d6_int = cond_sharding_constraint(d6_int, shard_pphh)
+    H2 = add_AB_IJ(H2, 0.5 * d6_int)
+
+    return H2
+
+
+@jax.jit
+def t2_H2_pppp(H2, t1, t2, v_pppp):
+    """
+    Compute T2 residual contributions from the sparse PPPP interaction.
+
+    Handles the "all-particle" scattering sector, involving particle-particle
+    ladders and non-linear T1 contributions.
+
+    Parameters
+    ----------
+    H2 : jax.Array
+        Current T2 residual tensor.
+    t1, t2 : jax.Array
+        Cluster amplitudes.
+    v_pppp : tuple of (indices, values)
+        Sparse PPPP potential. Indices: (a, b, c, d).
+
+    Returns
+    -------
+    jax.Array
+        Updated T2 residual.
+
+    Notes
+    -----
+    - Diagram 1: $H2_{abij} += 0.5 \\sum_{cd} V_{abcd} T2_{cdij}$ (PP-Ladder).
+      Describes pairs of excited electrons scattering into different virtual states.
+    - Diagram 2: $H2_{abij} += 0.5 P(ij) \\sum_{cd} V_{abcd} T1_{ci} T1_{dj}$.
+      Describes two independent single excitations interacting to mimic a double.
+    """
+    ## v_pppp dgrams
+    p_idx_a, p_idx_b, p_idx_c, p_idx_d = v_pppp[0]
+    values = v_pppp[1]
+
+    # Diagram 1: H2 += 0.5 * V[a,b,c,d] * T2[c,d,i,j]
+    term_1 = values[:, None, None] * t2[p_idx_c, p_idx_d, :, :]
+    H2 = H2.at[p_idx_a, p_idx_b, :, :].add(0.5 * term_1)
+
+    # Diagram 2: H2 += 0.5 * pIJ( V[a,b,c,d] * T1[c,i] * T1[d,j] )
+    t1_c = t1[p_idx_c, :]
+    t1_d = t1[p_idx_d, :]
+    term_2 = 0.5 * values[:, None, None] * (t1_c[:, :, None] * t1_d[:, None, :])
+    H2 = H2.at[p_idx_a, p_idx_b, :, :].add(term_2)
+    H2 = H2.at[p_idx_a, p_idx_b, :, :].add(-term_2.transpose(0, 2, 1))
+    return H2
+
+
+@jax.jit
+def t2_final_step(t2, X_hh, X_pp, H2):
+    """
+    Finalize the T2 amplitude update using the Jacobi method with intermediates.
+
+    This function applies the effective 1-body terms to the residual and
+    performs the multi-dimensional energy denominator division.
+
+    Parameters
+    ----------
+    t2 : jax.Array
+        Current T2 amplitudes.
+    X_hh : jax.Array
+        Effective hole-hole intermediate (X_kj).
+    X_pp : jax.Array
+        Effective particle-particle intermediate (X_bc).
+    H2 : jax.Array
+        The fully constructed T2 residual (sum of all diagrams).
+
+    Returns
+    -------
+    jax.Array
+        The updated T2 amplitudes for the next iteration.
+
+    Notes
+    -----
+    The update uses the 4-index denominator:
+    $\\Delta_{abij} = \\epsilon_a + \\epsilon_b - \\epsilon_i - \\epsilon_j$
+    where $\\epsilon$ are the diagonal elements of the X-intermediates.
+    """
+    H2 = add_AB(H2, jnp.einsum("bc, acij -> abij", X_pp, t2))
+    H2 = add_IJ(H2, jnp.einsum("kj, abik -> abij", X_hh, t2))
+
+    diag_h = jnp.diag(X_hh)
+    diag_p = jnp.diag(X_pp)
+    return t2 - (
+        H2
+        / (
+            diag_p[:, None, None, None]
+            + diag_p[None, :, None, None]
+            + diag_h[None, None, :, None]
+            + diag_h[None, None, None, :]
+        )
+    )
+
+
+@partial(jax.jit, static_argnames=("shard_pphh",))
+def t2_H2_dense_part1(H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh):
+    """
+    Compute Diagrams 1 through 5 of the CCSD T2 amplitude residual.
+
+    This function handles the primary two-body contractions where the
+    interaction potential couples directly to T2 or via a single T1
+    bridge. It includes the hole-hole and particle-particle ladder
+    terms.
+
+    Parameters
+    ----------
+    H2 : jax.Array
+        The T2 intermediate tensor (residual) to be updated.
+        Shape: (pphh).
+    t1 : jax.Array
+        Cluster amplitudes for single excitations.
+        Shape: (ph).
+    t2 : jax.Array
+        Cluster amplitudes for double excitations.
+        Shape: (pphh).
+    v_pphh, v_phph, v_phhh, v_hhhh : jax.Array
+        Two body interactions for pphh, phph, phhh, and hhhh, respectively.
+    shard_pphh : NamedSharding
+        sharding configuration to apply sharding constraints
+        to the pphh-sector tensors during JIT compilation.
+
+    Returns
+    -------
+    jax.Array
+        The updated H2 intermediate with contributions from diagrams 1-5.
+
+    Notes
+    -----
+    The diagrams implemented are:
+
+    - D1: 0.5 * v_{klij} * t_{abkl} (Hole-Hole Ladder)
+      Scattering of two holes into new hole states; describes the
+      interaction of the "voids" left in the Fermi sea.
+    - D2: P(ab)P(ij) [ v_{bkcj} * t_{acik} ] (Particle-Hole Ring)
+      A "bubble" diagram where a particle and a hole exchange state;
+      responsible for screen-like polarization effects.
+    - D3: P(ab) [ v_{bkij} * t_{ak} ] (Single-to-Double Coupling)
+      A three-hole, one-particle potential interaction colliding with
+      a single excitation (T1) to create a double excitation.
+    - D4: 0.5 * P(ab)P(ij) [ t_{acik} * v_{cdkl} * t_{dblj} ] (PP-Ladder)
+      Two double excitations linked by a particle-particle interaction;
+      describes pairs of excited electrons scattering off each other.
+    - D5: 0.25 * t_{cdij} * v_{cdkl} * t_{abkl} (HH-Ladder Intermediate)
+      Two double-excitations "knitted" together via the interaction
+      of their respective occupied-space (hole) components.
+    """
+    d1 = jnp.einsum("klij, abkl -> abij", v_hhhh, t2)
+    d1 = cond_sharding_constraint(d1, shard_pphh)
+    H2 = H2.at[:].add(0.5 * d1)
+
+    d2 = jnp.einsum("bkcj, acik -> abij", v_phph, t2)
+    d2 = cond_sharding_constraint(d2, shard_pphh)
+    H2 = add_AB_IJ(H2, -d2)
+
+    d3 = jnp.einsum("bkij, ak -> abij", v_phhh, t1)
+    d3 = cond_sharding_constraint(d3, shard_pphh)
+    H2 = add_AB(H2, d3)
+
+    d4_int = jnp.einsum("acik, cdkl -> adil", t2, jnp.conj(v_pphh))
+    d4_int = cond_sharding_constraint(d4_int, shard_pphh)
+    d4 = jnp.einsum("adil, dblj -> abij", d4_int, t2)
+    d4 = cond_sharding_constraint(d4, shard_pphh)
+    H2 = add_AB_IJ(H2, 0.5 * d4)
+
+    d5_int = jnp.einsum("cdij, cdkl -> ijkl", t2, jnp.conj(v_pphh))
+    d5 = jnp.einsum("ijkl, abkl -> abij", d5_int, t2)
+    d5 = cond_sharding_constraint(d5, shard_pphh)
+    H2 = H2.at[:].add(0.25 * d5)
+
+    return H2
+
+
+@partial(jax.jit, static_argnames=("shard_pphh", "shard_phph"))
+def t2_H2_dense_part2(
+    H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh, shard_phph
+):
+    """
+    Compute Diagrams 6 through 10 of the CCSD T2 amplitude residual.
+
+    This function focuses on mixed T1-T2 contributions and terms where the
+    T1 amplitude modifies the hole lines of the two-body interaction.
+
+    Parameters
+    ----------
+    H2 : jax.Array
+        The T2 intermediate tensor. Shape: (pphh).
+    t1 : jax.Array
+        Cluster amplitudes for single excitations.
+    t2 : jax.Array
+        Cluster amplitudes for double excitations.
+    v_pphh, v_phph, v_phhh, v_hhhh : jax.Array
+    shard_pphh : NamedSharding
+        Sharding constraints on the pphh sector.
+    shard_phph : NamedSharding
+        Sharding constraints on the phph sector.
+
+    Returns
+    -------
+    jax.Array
+        The updated H2 intermediate with contributions from diagrams 6-10.
+
+    Notes
+    -----
+    The diagrams implemented are:
+    - D6: 0.5 * P(ab) [ t_{ak} * v_{klij} * t_{bl} ] (Double Single-Hole Scattering)
+      Two separate T1 excitations "finding each other" via a
+      hole-hole scattering event in the potential.
+    - D7: -P(ab)P(ij) [ t_{ak} * v_{bkci} * t_{cj} ] (Single-Excitation Ring)
+      Two T1 amplitudes coupled by a particle-hole interaction,
+      creating a loop that contributes to the double-excitation.
+    - D8: -P(ij) [ v_{cikl} * t_{ck} * t_{ablj} ] (Occupied Line Modification)
+      T1 modifies a hole line before it participates in a T2
+      double excitation; a form of orbital renormalization.
+    - D9: -P(ab)P(ij) [ v_{cikl} * t_{al} * t_{bcjk} ] (Particle-Hole Exchange)
+      A single and double excitation cross-linked by a potential
+      term that swaps a particle and a hole index.
+    - D10: 0.5 * P(ij) [ v_{cjkl} * t_{ci} * t_{abkl} ] (Hole Line Renormalization)
+      A T1 excitation "plugging" one of the hole lines of a
+      double excitation through a three-hole interaction vertex.
+    """
+    d6_int = jnp.einsum("ak, klij -> alij", t1, v_hhhh)
+    d6 = jnp.einsum("alij, bl -> abij", d6_int, t1)
+    d6 = cond_sharding_constraint(d6, shard_pphh)
+    H2 = add_AB(H2, 0.5 * d6)
+
+    d7_int = jnp.einsum("cj, bkci -> bkji", t1, v_phph)
+    d7 = jnp.einsum("ak, bkji -> abij", t1, d7_int)
+    d7 = cond_sharding_constraint(d7, shard_pphh)
+    H2 = add_AB_IJ(H2, -d7)
+
+    d8_int = jnp.einsum("cikl, ck -> il", jnp.conj(v_phhh), t1)
+    d8 = jnp.einsum("il, ablj -> abij", d8_int, t2)
+    d8 = cond_sharding_constraint(d8, shard_pphh)
+    H2 = add_IJ(H2, -d8)
+
+    d9_int = jnp.einsum("cikl, al -> ciak", jnp.conj(v_phhh), t1)
+    d9_int = cond_sharding_constraint(d9_int, shard_phph)
+    d9 = jnp.einsum("ciak, bcjk -> abij", d9_int, t2)
+    d9 = cond_sharding_constraint(d9, shard_pphh)
+    H2 = add_AB_IJ(H2, -d9)
+
+    d10_int = jnp.einsum("cjkl, ci -> jkli", jnp.conj(v_phhh), t1)
+    d10 = jnp.einsum("jkli, abkl -> abij", d10_int, t2)
+    d10 = cond_sharding_constraint(d10, shard_pphh)
+    H2 = add_IJ(H2, 0.5 * d10)
+
+    return H2
+
+
+@partial(jax.jit, static_argnames=("shard_pphh", "shard_phph"))
+def t2_H2_dense_part3(
+    H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh, shard_phph
+):
+    """
+    Compute Diagrams 11 through 15 of the CCSD T2 amplitude residual.
+
+    This function handles the highest-order non-linear contributions,
+    specifically terms that are cubic (T1^3) and quartic (T1^4) in
+    the single-excitation amplitudes.
+
+    Parameters
+    ----------
+    H2 : jax.Array
+        The T2 intermediate tensor. Shape: (n_virt, n_virt, n_occ, n_occ).
+    t1 : jax.Array
+        Cluster amplitudes for single excitations.
+    t2 : jax.Array
+        Cluster amplitudes for double excitations.
+    v_pphh, v_phph, v_phhh, v_hhhh : jax.Array
+    shard_pphh : NamedSharding
+        Sharding constraints on the pphh sector.
+    shard_phph : NamedSharding
+        Sharding constraints on the phph sector.
+
+    Returns
+    -------
+    jax.Array
+        The updated H2 intermediate with contributions from diagrams 11-15.
+
+    Notes
+    -----
+    These diagrams are computed via factorization into intermediates to
+    avoid XLA gather calls.
+
+    - D11: 0.5 * P(ab)P(ij) [ v_{cjkl} * t_{ci} * t_{ak} * t_{bl} ] (Triple Singles)
+      Three separate T1 amplitudes coordinated by a potential interacting
+      with one particle and three hole states.
+    - D12: 0.25 * P(ij) [ v_{cdkl} * t_{ci} * t_{dj} * t_{abkl} ] (Double-Singles Hole Coupling)
+      Two T1 excitations modifying the hole lines of a T2 amplitude
+      via a particle-particle interaction.
+    - D13: 0.25 * P(ab) [ t_{cdij} * v_{cdkl} * t_{ak} * t_{bl} ] (Double-Singles Particle Coupling)
+      Two T1 amplitudes modifying the particle lines of a T2
+      double excitation via particle-particle scattering.
+    - D14: P(ab)P(ij) [ t_{adkj} * v_{cdkl} * t_{ci} * t_{bl} ] (Braid Interaction)
+      A double excitation and two single excitations "braided"
+      together by the particle-particle interaction potential.
+    - D15: 0.25 * P(ab)P(ij) [ v_{cdkl} * t_{ci} * t_{dj} * t_{ak} * t_{bl} ] (Quartic Singles)
+      The highest order term; four T1 amplitudes coordinated by one
+      two-body interaction to produce a double-excitation effect.
+    """
+    d11_int1 = jnp.einsum("cjkl, ci -> jkli", jnp.conj(v_phhh), t1)
+    d11_int2 = jnp.einsum("jkli, ak -> alij", d11_int1, t1)
+    d11 = jnp.einsum("alij, bl -> abij", d11_int2, t1)
+    d11 = cond_sharding_constraint(d11, shard_pphh)
+    H2 = add_AB_IJ(H2, 0.5 * d11)
+
+    d12_int1 = jnp.einsum("cdkl, ci -> dkli", jnp.conj(v_pphh), t1)
+    d12_int2 = jnp.einsum("dkli, dj -> klij", d12_int1, t1)
+    d12 = jnp.einsum("klij, abkl -> abij", d12_int2, t2)
+    d12 = cond_sharding_constraint(d12, shard_pphh)
+    H2 = add_IJ(H2, 0.25 * d12)
+
+    d13_int1 = jnp.einsum("cdij, cdkl -> ijkl", t2, jnp.conj(v_pphh))
+    d13_int2 = jnp.einsum("ijkl, ak -> ijal", d13_int1, t1)
+    d13 = jnp.einsum("ijal, bl -> abij", d13_int2, t1)
+    d13 = cond_sharding_constraint(d13, shard_pphh)
+    H2 = add_AB(H2, 0.25 * d13)
+
+    d14_A = jnp.einsum("cdkl, ci -> dkli", jnp.conj(v_pphh), t1)
+    d14_B = jnp.einsum("adkj, dkli -> alij", t2, d14_A)
+    d14 = jnp.einsum("alij, bl -> abij", d14_B, t1)
+    d14 = cond_sharding_constraint(d14, shard_pphh)
+    H2 = add_AB_IJ(H2, d14)
+
+    d15_int1 = jnp.einsum("cdkl, ci -> dkli", jnp.conj(v_pphh), t1)
+    d15_int2 = jnp.einsum("dkli, dj -> klij", d15_int1, t1)
+    d15_int3 = jnp.einsum("klij, ak -> alij", d15_int2, t1)
+    d15 = jnp.einsum("alij, bl -> abij", d15_int3, t1)
+    d15 = cond_sharding_constraint(d15, shard_pphh)
+    H2 = add_AB_IJ(H2, 0.25 * d15)
+
+    return H2
+
+
+# NOTE: must not jit to avoid bad XLA --> big mallocs
+# split kernels to keep it tight and clean

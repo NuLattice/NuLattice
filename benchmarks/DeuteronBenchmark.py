@@ -15,7 +15,7 @@ from opt_einsum import contract
 import scipy.sparse as sparse
 from scipy.sparse.linalg import eigsh as arpack_eigsh
 from NuLattice.FCI.few_body_diagonalization import fill_1b_op_in_2b_basis, fill_2b_op_in_2b_basis
-from NuLattice.CCM.ccDgrams import pAB, pIJ
+from NuLattice._reference.CCM.ccDgrams import pAB, pIJ
 
 ## exact diagonalization starts here for two-body problem
 # read interaction
