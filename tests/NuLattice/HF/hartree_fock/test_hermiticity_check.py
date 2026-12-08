@@ -54,9 +54,10 @@ def test_solve_HF_rejects_non_hermitian_density(diagonalizer):
 
 
 def test_iteration_has_no_full_size_hermiticity_temporaries():
-    """The compiled Davidson HF iteration at n = 512 needs less than 4 n^2 doubles of XLA temp memory, i.e.
+    """The compiled Davidson HF iteration at n = 512 needs less than 4.5 n^2 doubles of XLA temp memory, i.e.
     the hermiticity check does not build the full Fock matrix and its adjoint in every iteration (about
-    5.1 n^2 with such a check, 3.2 n^2 without; Davidson HF of O16 at L = 20 has to fit one GCD)."""
+    5.1 n^2 with such a check; 3.2 n^2 without it with the Davidson preconditioner, 4.1 n^2 without it and
+    without the preconditioner; Davidson HF of O16 at L = 20 has to fit one GCD)."""
     from NuLattice.HF import hartree_fock as hf
 
     n, npart = 512, 16
@@ -65,7 +66,7 @@ def test_iteration_has_no_full_size_hermiticity_temporaries():
             jnp.zeros((1000, 6), dtype=jnp.int32), jnp.zeros(1000, dtype=jnp.float64), npart, 0.7,
             jnp.zeros((n, npart), dtype=jnp.float64), "davidson", 10)
     temp = hf._iterate_hf_equations.lower(*args).compile().memory_analysis().temp_size_in_bytes
-    assert temp < 4.0 * 8 * n * n, f"temp = {temp / (8 * n * n):.2f} n^2 doubles"
+    assert temp < 4.5 * 8 * n * n, f"temp = {temp / (8 * n * n):.2f} n^2 doubles"
 
 
 def test_solve_HF_accepts_all_zero_operator_list():

@@ -14,7 +14,7 @@ repeated calls to an explicitly lowered and compiled solver.
 
 Converged perturbed-start tolerances are set from the normalized residual
 `||H v - lambda v|| / max(||H||_2, 1)`. The largest accepted residual is
-`2e-5` for the restarted two-root complex problem; real problems use `1e-6` or
+`4e-5` for the restarted two-root complex problem; real problems use `1e-6` or
 tighter tolerances.
 
 Run the Hartree-Fock integration tests without the expensive lattice cases:

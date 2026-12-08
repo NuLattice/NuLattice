@@ -26,7 +26,7 @@ def davidson_eigh(H: Array, npart: int, guess_vecs: Array, max_iter: int):
 
     The subspace is kept at the fixed size 2*npart so that the routine can be
     jit-compiled: each iteration replaces the subspace by the current Ritz
-    vectors together with their preconditioned residuals. The loop runs for a
+    vectors together with their residuals (no preconditioner). The loop runs for a
     fixed number of steps rather than to a convergence criterion, which is
     cheap when guess_vecs comes from the previous Hartree-Fock iteration.
 
@@ -49,7 +49,6 @@ def davidson_eigh(H: Array, npart: int, guess_vecs: Array, max_iter: int):
     :rtype:            jax.Array((npart,), dtype=float), jax.Array((nstat,npart), dtype=float or complex)
     """
     nstat = H.shape[0]
-    D = jnp.diag(H) # Extract diagonal for the preconditioner
 
     # Initialize a static subspace V of size (nstat, 2 * npart). Reduced QR
     # completes the zero-padded columns rather than leaving null basis vectors
@@ -74,10 +73,8 @@ def davidson_eigh(H: Array, npart: int, guess_vecs: Array, max_iter: int):
         HX = H @ X
         R = HX - X * best_vals[None, :]
 
-        # preconditioner: (D - energy)^{-1} * R
-        denom = D[:, None] - best_vals[None, :]
-        denom = _regularize_denominator(denom, SHIFT_REGULARIZATION)
-        Y = R / denom
+        # expand by the plain residuals (no preconditioner, as described in the HPC paper)
+        Y = R
 
         V_next = jnp.concatenate([X, Y], axis=1)
         V_next = _qr_with_completion(V_next)
