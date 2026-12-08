@@ -75,14 +75,14 @@ def t2_X(t1, t2, f_pp, f_ph, f_hh, v_pphh):
         Effective particle-particle intermediate. Shape: (p, p).
     """
     X_hh = -f_hh
-    X_hh -= 0.5 * jnp.einsum("cdkl, cdjl -> kj", v_pphh, t2)
-    X_hh -= jnp.einsum("ck, cj -> kj", f_ph, t1)
-    X_hh -= jnp.einsum("cdlk, cl, dj -> kj", v_pphh, t1, t1)
+    X_hh -= 0.5 * jnp.einsum("cdkl, cdjl -> kj", jnp.conj(v_pphh), t2)
+    X_hh -= jnp.einsum("ck, cj -> kj", jnp.conj(f_ph), t1)
+    X_hh -= jnp.einsum("cdlk, cl, dj -> kj", jnp.conj(v_pphh), t1, t1)
 
     X_pp = f_pp
-    X_pp -= 0.5 * jnp.einsum("cdkl, bdkl -> bc", v_pphh, t2)
-    X_pp -= jnp.einsum("ck, bk -> bc", f_ph, t1)
-    X_pp -= jnp.einsum("cdlk, dk, bl -> bc", v_pphh, t1, t1)
+    X_pp -= 0.5 * jnp.einsum("cdkl, bdkl -> bc", jnp.conj(v_pphh), t2)
+    X_pp -= jnp.einsum("ck, bk -> bc", jnp.conj(f_ph), t1)
+    X_pp -= jnp.einsum("cdlk, dk, bl -> bc", jnp.conj(v_pphh), t1, t1)
     return X_hh, X_pp
 
 
@@ -131,7 +131,8 @@ def t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh):
     H2 = H2.at[idx_c, idx_d, idx_k, :].add(-term_2)
 
     # Diagram 3
-    d3_v = jnp.zeros((pnum, pnum)).at[idx_d, idx_a].add(values * t1[idx_c, idx_k])
+    vc = jnp.conj(values)
+    d3_v = jnp.zeros((pnum, pnum), dtype=vc.dtype).at[idx_d, idx_a].add(vc * t1[idx_c, idx_k])
     d3_int = jnp.einsum("da, dbij -> abij", d3_v, t2)
     d3_int = cond_sharding_constraint(d3_int, shard_pphh)
     H2 = add_AB(H2, -d3_int)
@@ -140,7 +141,7 @@ def t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh):
     d4_v = (
         jnp.zeros_like(H2)
         .at[idx_a, idx_d, :, idx_k]
-        .add(values[:, None] * t1[idx_c, :])
+        .add(vc[:, None] * t1[idx_c, :])
     )
     d4_int = jnp.einsum("acik, bcjk -> abij", d4_v, t2)
     d4_int = cond_sharding_constraint(d4_int, shard_pphh)
@@ -148,9 +149,9 @@ def t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh):
 
     # Diagram 5
     d5_v = (
-        jnp.zeros((pnum, hnum, hnum, hnum))
+        jnp.zeros((pnum, hnum, hnum, hnum), dtype=vc.dtype)
         .at[idx_a, :, :, idx_k]
-        .add(values[:, None, None] * t2[idx_c, idx_d, :, :])
+        .add(vc[:, None, None] * t2[idx_c, idx_d, :, :])
     )
     d5_int = jnp.einsum("bijk, ak -> abij", d5_v, t1)
     d5_int = cond_sharding_constraint(d5_int, shard_pphh)
@@ -160,9 +161,9 @@ def t2_H2_ppph(H2, t1, t2, v_ppph, shard_pphh):
     t1_c = t1[idx_c, :]
     t1_d = t1[idx_d, :]
     d6_v = (
-        jnp.zeros((pnum, hnum, hnum, hnum))
+        jnp.zeros((pnum, hnum, hnum, hnum), dtype=vc.dtype)
         .at[idx_a, :, :, idx_k]
-        .add(values[:, None, None] * (t1_c[:, :, None] * t1_d[:, None, :]))
+        .add(vc[:, None, None] * (t1_c[:, :, None] * t1_d[:, None, :]))
     )
     d6_int = jnp.einsum("bijk, ak -> abij", d6_v, t1)
     d6_int = cond_sharding_constraint(d6_int, shard_pphh)
@@ -327,13 +328,13 @@ def t2_H2_dense_part1(H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh):
     d3 = cond_sharding_constraint(d3, shard_pphh)
     H2 = add_AB(H2, d3)
 
-    d4_int = jnp.einsum("acik, cdkl -> adil", t2, v_pphh)
+    d4_int = jnp.einsum("acik, cdkl -> adil", t2, jnp.conj(v_pphh))
     d4_int = cond_sharding_constraint(d4_int, shard_pphh)
     d4 = jnp.einsum("adil, dblj -> abij", d4_int, t2)
     d4 = cond_sharding_constraint(d4, shard_pphh)
     H2 = add_AB_IJ(H2, 0.5 * d4)
 
-    d5_int = jnp.einsum("cdij, cdkl -> ijkl", t2, v_pphh)
+    d5_int = jnp.einsum("cdij, cdkl -> ijkl", t2, jnp.conj(v_pphh))
     d5 = jnp.einsum("ijkl, abkl -> abij", d5_int, t2)
     d5 = cond_sharding_constraint(d5, shard_pphh)
     H2 = H2.at[:].add(0.25 * d5)
@@ -399,18 +400,18 @@ def t2_H2_dense_part2(
     d7 = cond_sharding_constraint(d7, shard_pphh)
     H2 = add_AB_IJ(H2, -d7)
 
-    d8_int = jnp.einsum("cikl, ck -> il", v_phhh, t1)
+    d8_int = jnp.einsum("cikl, ck -> il", jnp.conj(v_phhh), t1)
     d8 = jnp.einsum("il, ablj -> abij", d8_int, t2)
     d8 = cond_sharding_constraint(d8, shard_pphh)
     H2 = add_IJ(H2, -d8)
 
-    d9_int = jnp.einsum("cikl, al -> ciak", v_phhh, t1)
+    d9_int = jnp.einsum("cikl, al -> ciak", jnp.conj(v_phhh), t1)
     d9_int = cond_sharding_constraint(d9_int, shard_phph)
     d9 = jnp.einsum("ciak, bcjk -> abij", d9_int, t2)
     d9 = cond_sharding_constraint(d9, shard_pphh)
     H2 = add_AB_IJ(H2, -d9)
 
-    d10_int = jnp.einsum("cjkl, ci -> jkli", v_phhh, t1)
+    d10_int = jnp.einsum("cjkl, ci -> jkli", jnp.conj(v_phhh), t1)
     d10 = jnp.einsum("jkli, abkl -> abij", d10_int, t2)
     d10 = cond_sharding_constraint(d10, shard_pphh)
     H2 = add_IJ(H2, 0.5 * d10)
@@ -469,31 +470,31 @@ def t2_H2_dense_part3(
       The highest order term; four T1 amplitudes coordinated by one
       two-body interaction to produce a double-excitation effect.
     """
-    d11_int1 = jnp.einsum("cjkl, ci -> jkli", v_phhh, t1)
+    d11_int1 = jnp.einsum("cjkl, ci -> jkli", jnp.conj(v_phhh), t1)
     d11_int2 = jnp.einsum("jkli, ak -> alij", d11_int1, t1)
     d11 = jnp.einsum("alij, bl -> abij", d11_int2, t1)
     d11 = cond_sharding_constraint(d11, shard_pphh)
     H2 = add_AB_IJ(H2, 0.5 * d11)
 
-    d12_int1 = jnp.einsum("cdkl, ci -> dkli", v_pphh, t1)
+    d12_int1 = jnp.einsum("cdkl, ci -> dkli", jnp.conj(v_pphh), t1)
     d12_int2 = jnp.einsum("dkli, dj -> klij", d12_int1, t1)
     d12 = jnp.einsum("klij, abkl -> abij", d12_int2, t2)
     d12 = cond_sharding_constraint(d12, shard_pphh)
     H2 = add_IJ(H2, 0.25 * d12)
 
-    d13_int1 = jnp.einsum("cdij, cdkl -> ijkl", t2, v_pphh)
+    d13_int1 = jnp.einsum("cdij, cdkl -> ijkl", t2, jnp.conj(v_pphh))
     d13_int2 = jnp.einsum("ijkl, ak -> ijal", d13_int1, t1)
     d13 = jnp.einsum("ijal, bl -> abij", d13_int2, t1)
     d13 = cond_sharding_constraint(d13, shard_pphh)
     H2 = add_AB(H2, 0.25 * d13)
 
-    d14_A = jnp.einsum("cdkl, ci -> dkli", v_pphh, t1)
+    d14_A = jnp.einsum("cdkl, ci -> dkli", jnp.conj(v_pphh), t1)
     d14_B = jnp.einsum("adkj, dkli -> alij", t2, d14_A)
     d14 = jnp.einsum("alij, bl -> abij", d14_B, t1)
     d14 = cond_sharding_constraint(d14, shard_pphh)
     H2 = add_AB_IJ(H2, d14)
 
-    d15_int1 = jnp.einsum("cdkl, ci -> dkli", v_pphh, t1)
+    d15_int1 = jnp.einsum("cdkl, ci -> dkli", jnp.conj(v_pphh), t1)
     d15_int2 = jnp.einsum("dkli, dj -> klij", d15_int1, t1)
     d15_int3 = jnp.einsum("klij, ak -> alij", d15_int2, t1)
     d15 = jnp.einsum("alij, bl -> abij", d15_int3, t1)

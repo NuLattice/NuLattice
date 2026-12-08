@@ -69,7 +69,8 @@ def test_get_norm_ordered_ham_matches_reference(case, nucleus):
     """Normal-ordered Hamiltonian (E0, Fock, all blocks; NO2B with 3NF) equals the reference (atol 1e-12)."""
     tkin, v, w = ccsd.case_lists(case, L)
     ref = hamiltonians.reference_state(nucleus)
-    e_exp, fock_exp, v_exp = reference_cc.get_norm_ordered_ham(L, ref, tkin, v, w, sparse=False)
+    dtype = complex if case == "smeared_ope" else None  # the reference needs dtype=complex for complex input
+    e_exp, fock_exp, v_exp = reference_cc.get_norm_ordered_ham(L, ref, tkin, v, w, sparse=False, dtype=dtype)
     e_act, fock_act, v_act = jax_cc.get_norm_ordered_ham(L, ref, *jax_operators(tkin, v, w or [], NSTAT))
     pnum, hnum = fock_exp[1].shape
     assert complex(e_act) == pytest.approx(complex(e_exp), abs=1e-12)

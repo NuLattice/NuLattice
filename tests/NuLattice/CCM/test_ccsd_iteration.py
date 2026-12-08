@@ -129,3 +129,11 @@ def test_t1Iter_t2Iter_match_reference_complex(which):
     act1, act2 = _jax(chosen, fock, t1v, t2)
     np.testing.assert_allclose(act1, exp1, rtol=0, atol=1e-12, err_msg="t1")
     np.testing.assert_allclose(act2, exp2, rtol=0, atol=1e-12, err_msg="t2")
+
+
+def test_ccsd_energy_matches_reference_complex():
+    """Complex Hermitian blocks: ccsd_energy equals the reference (conjugated f_ph, v_pphh; rel 1e-13)."""
+    blocks, fock, t1, t2 = _random_inputs(seed=11, dtype=complex)
+    expected = reference_cc.ccsd_energy(fock[1], blocks["v_pphh"], t2, t1)
+    actual = jax_cc.ccsd_energy(fock[1], blocks["v_pphh"], t2, t1)
+    assert complex(actual) == pytest.approx(complex(expected), rel=1e-13)

@@ -97,6 +97,7 @@ def get_all_interactions(part, hole, mycontact, dtype=None):
     # Pairs are stored with i1<i2 by global index, so a hole-particle pair can be stored
     # hole-first; swap it to (p,h) with one sign flip per swapped pair, as the reference does
     vals = np.array(mycontact.values, dtype=dtype)
+    dtype = vals.dtype  # blocks follow the values (complex stays complex)
     for first, second in ((0, 1), (2, 3)):
         swap = ~is_p[all_indices[:, first]] & is_p[all_indices[:, second]]
         all_indices[np.ix_(swap, [first, second])] = all_indices[np.ix_(swap, [second, first])]
@@ -201,9 +202,9 @@ def ccsd_energy(f_ph, v_pphh, t2, t1):
     - e2: 0.25 * v_{abij} * t_{abij} (Doubles contribution)
     - e3: 0.5 * v_{abij} * t_{ai} * t_{bj} (Singles-coupling contribution)
     """
-    e_1 = jnp.einsum("ai,ai->", f_ph, t1)
-    e_2 = 0.25 * jnp.einsum("abij,abij->", v_pphh, t2)
-    e_3 = 0.5 * jnp.einsum("abij,ai,bj->", v_pphh, t1, t1)
+    e_1 = jnp.einsum("ai,ai->", jnp.conj(f_ph), t1)
+    e_2 = 0.25 * jnp.einsum("abij,abij->", jnp.conj(v_pphh), t2)
+    e_3 = 0.5 * jnp.einsum("abij,ai,bj->", jnp.conj(v_pphh), t1, t1)
     return e_1 + e_2 + e_3
 
 
@@ -219,7 +220,7 @@ def get_ref_energy(no_1b_hh, no_2b_hhhh, w_hhh_hhh=None):
         if not isinstance(w_hhh_hhh, ThreeBodyOperator):
             raise ValueError(f"w_hhh_hhh must be ThreeBodyOperator, but got {type(w_hhh_hhh)}")
         en += tbu.get_3NF_Eref(w_hhh_hhh)
-    return float(en)
+    return np.real_if_close(en)
 
 
 @jax.jit
@@ -282,27 +283,27 @@ def t1Iter(t1, t2, f_ph, f_pp, f_hh, v_phph, v_phhh, v_pphh, v_ppph):
 
     H1 = f_ph
     H1 -= jnp.einsum("akci, ck -> ai", v_phph, t1)
-    H1 += jnp.einsum("ck, acik -> ai", f_ph, t2)
-    H1 -= 0.5 * jnp.einsum("cikl, cakl -> ai", v_phhh, t2)
-    H1 += jnp.einsum("cdkl, ck, dali -> ai", v_pphh, t1, t2)
+    H1 += jnp.einsum("ck, acik -> ai", jnp.conj(f_ph), t2)
+    H1 -= 0.5 * jnp.einsum("cikl, cakl -> ai", jnp.conj(v_phhh), t2)
+    H1 += jnp.einsum("cdkl, ck, dali -> ai", jnp.conj(v_pphh), t1, t2)
 
     # v_ppph dgram
     # Diagram h1[a, i] -= 0.5 * sum_{cdk} V[c,d,a,k] * T2[c,d,k,i]
-    H1 = H1.at[idx_a, :].add(-0.5 * values[:, None] * t2[idx_c, idx_d, idx_k, :])
+    H1 = H1.at[idx_a, :].add(-0.5 * jnp.conj(values)[:, None] * t2[idx_c, idx_d, idx_k, :])
 
     X_hh = -f_hh
-    X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", f_ph, t1)
-    X_hh -= jnp.einsum("bijk, bj -> ki", v_phhh, t1)
-    X_hh -= 0.5 * jnp.einsum("cdlk, cdli -> ki", v_pphh, t2)
-    X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", v_pphh, t1, t1)
+    X_hh -= 0.5 * jnp.einsum("ck, ci -> ki", jnp.conj(f_ph), t1)
+    X_hh -= jnp.einsum("bijk, bj -> ki", jnp.conj(v_phhh), t1)
+    X_hh -= 0.5 * jnp.einsum("cdlk, cdli -> ki", jnp.conj(v_pphh), t2)
+    X_hh -= 0.5 * jnp.einsum("cdlk, cl, di -> ki", jnp.conj(v_pphh), t1, t1)
 
     X_pp = f_pp
-    X_pp -= 0.5 * jnp.einsum("ck, ak -> ac", f_ph, t1)
-    X_pp -= 0.5 * jnp.einsum("dckl, dakl -> ac", v_pphh, t2)
-    X_pp += 0.5 * jnp.einsum("cdkl, dk, al -> ac", v_pphh, t1, t1)
+    X_pp -= 0.5 * jnp.einsum("ck, ak -> ac", jnp.conj(f_ph), t1)
+    X_pp -= 0.5 * jnp.einsum("dckl, dakl -> ac", jnp.conj(v_pphh), t2)
+    X_pp += 0.5 * jnp.einsum("cdkl, dk, al -> ac", jnp.conj(v_pphh), t1, t1)
 
     # v_ppph dgram
-    X_pp = X_pp.at[idx_a, idx_d].add(-values * t1[idx_c, idx_k])
+    X_pp = X_pp.at[idx_a, idx_d].add(-jnp.conj(values) * t1[idx_c, idx_k])
 
     H1 += jnp.einsum("ac, ci -> ai", X_pp, t1)
     H1 += jnp.einsum("ki, ak -> ai", X_hh, t1)
@@ -385,7 +386,7 @@ def error_dot(t1_x_next, t1_x, t2_x_next, t2_x, t1_y_next, t1_y, t2_y_next, t2_y
     e1y = t1_y_next - t1_y
     e2y = t2_y_next - t2_y
 
-    return jnp.sum(e1x * e1y) + jnp.sum(e2x * e2y)
+    return jnp.sum(jnp.conj(e1x) * e1y) + jnp.sum(jnp.conj(e2x) * e2y)
 
 
 def ccsd_solver(
@@ -419,6 +420,8 @@ def ccsd_solver(
         Two-body interaction blocks (v_pppp, v_ppph, v_pphh, v_phph, v_phhh, v_hhhh).
     t1initial : jax.Array, optional
         Starting guess for T1 amplitudes. If None, uses T1Init.
+    t2initial : jax.Array, optional
+        Starting guess for T2 amplitudes. If None, uses T2Init (zeros if ccs).
     eps : float
         Convergence threshold for the energy difference between iterations.
     maxSteps : int
@@ -436,6 +439,9 @@ def ccsd_solver(
         If True, restricts the calculation to Singles only (CCS).
     dtype : jnp.dtype
         Floating point precision (default: float64).
+    eps_t : float
+        Converged only if also the largest change of the unmixed amplitude update
+        (max norm over t1 and t2) is below eps_t.
     sm : ShardingManager, optional
         A distributed orchestration object used to shard and prepare 
         data across multiple devices.
@@ -486,16 +492,16 @@ def ccsd_solver(
         shard_pphh = NamedSharding(sm.mesh, P("nodes", "gpus", None, None))
         shard_phph = NamedSharding(sm.mesh, P("nodes", None, "gpus", None))
 
-    t1 = (
-        t1Init(f_ph, f_pp, f_hh, delta)
-        if t1initial is None
-        else jnp.zeros_like(t1initial, dtype)  # possible source of memory issue
-    )
-    t2 = (
-        jnp.zeros_like(v_pphh)  # zeros_like should shard like pphh
-        if (ccs or t1initial is not None)
-        else t2Init(f_pp, f_hh, v_pphh, delta)
-    )
+    if t1initial is None:
+        t1 = t1Init(f_ph, f_pp, f_hh, delta)
+    else:
+        t1 = jnp.asarray(t1initial) if sm is None else sm.prepare(t1initial)
+    if ccs:
+        t2 = jnp.zeros_like(v_pphh)  # zeros_like should shard like pphh
+    elif t2initial is not None:
+        t2 = jnp.asarray(t2initial) if sm is None else sm.prepare(t2initial)
+    else:
+        t2 = t2Init(f_pp, f_hh, v_pphh, delta)
 
     if max_diis > 0:
         diis_t1 = deque(maxlen=max_diis + 1)
@@ -519,6 +525,8 @@ def ccsd_solver(
             v_pphh,
             v_ppph,
         )
+        # largest change of the unmixed update (amplitude stopping rule)
+        amp = jnp.max(jnp.abs(t1_new - t1), initial=0.0)
 
         if not ccs:
             t2_new = t2Iter(
@@ -536,20 +544,21 @@ def ccsd_solver(
                 shard_pphh,
                 shard_phph,
             )
-            t2 = t2 + mixing * (t2_new - t2)
+            amp = jnp.maximum(amp, jnp.max(jnp.abs(t2_new - t2), initial=0.0))
+            t2 = t2_new + mixing * (t2 - t2_new)
             del t2_new
 
         # NOTE: update t1 AFTER t2 updates
-        t1 = t1 + mixing * (t1_new - t1)
+        t1 = t1_new + mixing * (t1 - t1_new)
         del t1_new
 
         energy = ccsd_energy(f_ph, v_pphh, t2, t1)
-        diff = abs(energy - prevEnergy) / max(1.0, abs(energy))
+        diff = abs(energy - prevEnergy) / abs(energy)
 
         if verbose:
             print(f"Step {step + 1}: {energy} difference = {diff}")
 
-        if diff < eps:
+        if ((energy == 0 and prevEnergy == 0) or diff < eps) and amp < eps_t:
             return energy, t1, t2
 
         # NOTE: end of physics step
@@ -560,29 +569,30 @@ def ccsd_solver(
             diis_t2.append(t2)
 
             if len(diis_t1) == max_diis + 1:
-                size = max_diis
-                B = jnp.zeros((size, size), dtype=dtype)
+                size = max_diis - 1  # as the reference: the oldest error vector is dropped
+                diis_dtype = dtype if dtype is not None else jnp.result_type(t1, t2)  # complex amplitudes: complex DIIS
+                B = jnp.zeros((size, size), dtype=diis_dtype)
 
                 for x in range(size):
                     for y in range(x, size):
                         val = error_dot(
-                            diis_t1[x + 1], diis_t1[x],
-                            diis_t2[x + 1], diis_t2[x],
-                            diis_t1[y + 1], diis_t1[y],
-                            diis_t2[y + 1], diis_t2[y],
+                            diis_t1[x + 2], diis_t1[x + 1],
+                            diis_t2[x + 2], diis_t2[x + 1],
+                            diis_t1[y + 2], diis_t1[y + 1],
+                            diis_t2[y + 2], diis_t2[y + 1],
                         )
 
                         B = B.at[x, y].set(val)
                         if x != y:
-                            B = B.at[y, x].set(val)
+                            B = B.at[y, x].set(jnp.conj(val))
 
                 B = B / (jnp.max(jnp.abs(B)) + 1e-16)
 
-                A = -jnp.ones((size + 1, size + 1), dtype=dtype)
+                A = -jnp.ones((size + 1, size + 1), dtype=diis_dtype)
                 A = A.at[:size, :size].set(B)
                 A = A.at[size, size].set(0.0)
 
-                rhs = jnp.zeros(size + 1, dtype=dtype)
+                rhs = jnp.zeros(size + 1, dtype=diis_dtype)
                 rhs = rhs.at[size].set(-1.0)
 
                 try:
@@ -591,9 +601,9 @@ def ccsd_solver(
                     t2_new_diis = jnp.zeros_like(t2)
 
                     for k in range(size):
-                        t1_new_diis += c[k] * diis_t1[k + 1]
+                        t1_new_diis += c[k] * diis_t1[k + 2]
                         if not ccs:
-                            t2_new_diis += c[k] * diis_t2[k + 1]
+                            t2_new_diis += c[k] * diis_t2[k + 2]
 
                     t1, t2 = t1_new_diis, t2_new_diis
 
@@ -607,12 +617,12 @@ def ccsd_solver(
 
         if abs(energy) > 1e10 or jnp.isnan(energy):
             print("Diverged.")
-            break
+            return energy, t1, t2
 
         prevEnergy = energy
 
     print("Max iterations reached.")
-    return float(energy), t1, t2
+    return energy, t1, t2
 
 
 def get_norm_ord_int(
