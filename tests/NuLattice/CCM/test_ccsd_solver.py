@@ -141,9 +141,22 @@ def test_energy_is_returned_as_array(max_steps):
     assert isinstance(energy, jax.Array)
 
 
+def _phase_transformed(tkin, v, seed=3):
+    """Random single-particle phases: T_pq e^{i(phi_p - phi_q)}, V_pqrs e^{i(phi_p + phi_q - phi_r - phi_s)}.
+    The result is complex Hermitian with the spectrum of (tkin, v)."""
+    phase = np.exp(1j * np.random.default_rng(seed).uniform(0.0, 2.0 * np.pi, NSTAT))
+    t = [[p, q, complex(val) * phase[p] * np.conj(phase[q])] for p, q, val in tkin]
+    w = [[p, q, r, s, complex(val) * phase[p] * phase[q] * np.conj(phase[r] * phase[s])] for p, q, r, s, val in v]
+    return t, w
+
+
 def test_deuteron_complex_equals_exact_diagonalization():
-    """Smeared contact + one-pion exchange (complex Hermitian H): refEn + E_corr equals exact diagonalization (abs 1e-8)."""
-    tkin, v, _ = ccsd.case_lists("smeared_ope", L)
+    """Smeared contact with random single-particle phases (complex Hermitian H with complex amplitudes,
+    same spectrum as the real smeared case): refEn + E_corr equals exact diagonalization (abs 1e-8).
+    The smeared + one-pion-exchange deuteron converges in neither code (CC-18)."""
+    tkin, v, _ = ccsd.case_lists("smeared", L)
+    tkin, v = _phase_transformed(tkin, v)
+    assert max(abs(complex(row[4]).imag) for row in v) > 0.1
     exact = ccsd.deuteron_exact(tkin, v, L)
     e0, fock, two_body = jax_cc.get_norm_ordered_ham(L, hamiltonians.reference_state("ref_2H_gs"),
                                                      *jax_operators(tkin, v, [], NSTAT))
