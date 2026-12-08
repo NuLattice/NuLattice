@@ -86,14 +86,21 @@ def get_all_interactions(part, hole, mycontact, dtype=None):
     nstat = pnum + hnum
     
     all_indices = np.array(mycontact.indices, dtype=np.int32)
-    max_idx = np.max(all_indices)
-    
-    is_p = np.zeros(max_idx + 1, dtype=bool)
+
+    is_p = np.zeros(nstat, dtype=bool)
     is_p[part] = True
     
-    local_map = np.zeros(max_idx + 1, dtype=np.int32)
+    local_map = np.zeros(nstat, dtype=np.int32)
     local_map[part] = np.arange(pnum)
     local_map[hole] = np.arange(hnum)
+
+    # Pairs are stored with i1<i2 by global index, so a hole-particle pair can be stored
+    # hole-first; swap it to (p,h) with one sign flip per swapped pair, as the reference does
+    vals = np.array(mycontact.values, dtype=dtype)
+    for first, second in ((0, 1), (2, 3)):
+        swap = ~is_p[all_indices[:, first]] & is_p[all_indices[:, second]]
+        all_indices[np.ix_(swap, [first, second])] = all_indices[np.ix_(swap, [second, first])]
+        vals[swap] = -vals[swap]
 
     # Particle = 1, Hole = 0
     # e.g., PPHH -> 1100 = 12
@@ -101,7 +108,6 @@ def get_all_interactions(part, hole, mycontact, dtype=None):
     sector_scores = p_bits @ np.array([8, 4, 2, 1])
     
     local_idx = local_map[all_indices]
-    vals = np.array(mycontact.values, dtype=dtype)
 
     # NOTE: will eventually get big for large enough L / atom
     v_pphh = np.zeros((pnum, pnum, hnum, hnum), dtype=dtype)
@@ -624,12 +630,14 @@ def get_norm_ord_int(
 
     hnum, pnum = len(hole), len(part)
     nstat = hnum + pnum
+    myTkin = OneBodyOperator.from_list(myTkin, nstat)
+    mycontact = TwoBodyOperator.from_list(mycontact, nstat)
 
     raw_2b = list(get_all_interactions(part, hole, mycontact, dtype=dtype))
     fock_mats = list(get_fock_matrices(part, hole, myTkin, raw_2b[3], raw_2b[4], raw_2b[5]))
 
     if str_3NF != 0:
-        op3 = lat.NNNcontact(str_3NF, lattice, thisL)
+        op3 = ThreeBodyOperator.from_list(lat.NNNcontact(str_3NF, lattice, thisL), nstat)
         w_ops = tbu.get_3NF(part, hole, op3)
 
         dum_fock = tbu.get_3NF_fock(hnum, pnum, w_ops[6], w_ops[7], w_ops[8])
