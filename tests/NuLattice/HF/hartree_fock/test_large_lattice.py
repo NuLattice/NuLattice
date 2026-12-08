@@ -87,17 +87,26 @@ def test_large_single_iteration_matches_reference(request, fixture_name, referen
 
 @pytest.mark.parametrize("fixture_name", LARGE_CASES)
 def test_large_fock_eigenspace_is_stationary(request, fixture_name):
-    """Check that occupied Fock eigenspaces commute with their source Fock matrix."""
+    """The solver's converged He4 density commutes with its own Fock matrix and is its aufbau state.
+
+    Tolerance 1e-5 on [F(rho), rho]: the solver stops at sum|rho_new - rho_old| < 1e-8 and
+    |F| is O(100) MeV; idempotency and trace are exact up to round-off.
+    """
 
     case = request.getfixturevalue(fixture_name)
-    density = density_for(case, references.ref_4He_gs)
+    _, orbitals, converged = solve_HF(
+        *case.operators, density_for(case, references.ref_4He_gs), mix=0.7, eps=1e-8, max_iter=500,
+        keep_all_orbitals=False,
+    )
+    assert converged
+    occupied = np.asarray(orbitals)[:, :4]
+    density = occupied @ occupied.conj().T
     fock = np.asarray(make_HF_ham(*case.operators, density))
-    _, orbitals = np.linalg.eigh(fock)
-    occupied = orbitals[:, :4]
-    fock_density = occupied @ occupied.conj().T
-    commutator = fock @ fock_density - fock_density @ fock
+    commutator = fock @ density - density @ fock
+    _, eigenvectors = np.linalg.eigh(fock)
+    aufbau = eigenvectors[:, :4] @ eigenvectors[:, :4].conj().T
 
-    np.testing.assert_allclose(commutator, 0.0, rtol=0.0, atol=2e-8)
-    np.testing.assert_allclose(fock_density @ fock_density, fock_density, atol=2e-10)
-    np.testing.assert_allclose(np.trace(fock_density), 4.0, atol=2e-10)
-
+    np.testing.assert_allclose(commutator, 0.0, rtol=0.0, atol=1e-5)
+    np.testing.assert_allclose(density @ density, density, atol=2e-10)
+    np.testing.assert_allclose(np.trace(density), 4.0, atol=2e-10)
+    np.testing.assert_allclose(aufbau, density, atol=1e-5)
