@@ -33,7 +33,8 @@ def _run(body, n_devices):
     ids=["1x4-pnum29", "2x2-pnum29", "4x1-len30", "2x2-hnum3"],
 )
 def test_prepare_rejects_non_divisible_axis(mesh, shape, rank):
-    """A sharded axis whose length the mesh does not divide raises ValueError naming shape, axis and remainder."""
+    """A sharded axis whose length the mesh does not divide raises ValueError naming the shape, the CCSD
+    quantities (particle and hole state axes) and the remedy (another ShardingManager mesh)."""
     out = _run(
         f"""
         sm = ShardingManager{mesh}
@@ -47,6 +48,7 @@ def test_prepare_rejects_non_divisible_axis(mesh, shape, rank):
     )
     assert out["raised"], "no ValueError"
     assert str(shape) in out["msg"] and "divisible" in out["msg"]
+    assert "particle and hole" in out["msg"] and "ShardingManager(" in out["msg"]
 
 
 def test_prepare_accepts_divisible_and_replicated():
@@ -110,7 +112,8 @@ print(json.dumps({"e0": float(e0), "e1": float(e1), "c": bool(c0 and c1)}))
 
 
 def test_hf_element_count_not_divisible_raises():
-    """784 two-body elements on 3 devices: ValueError naming the shape, not a crash elsewhere."""
+    """784 two-body elements on 3 devices: ValueError naming the shape, the HF quantity (operator matrix
+    elements) and the remedy, not a crash elsewhere."""
     out = _run(
         HF_PROBE
         + """
@@ -124,3 +127,4 @@ except ValueError as exc:
     )
     assert out["raised"], "no ValueError"
     assert "784" in out["msg"] and "divisible" in out["msg"]
+    assert "matrix elements" in out["msg"] and "ShardingManager(" in out["msg"]
