@@ -545,7 +545,7 @@ def t2Iter(t1, t2, f_ph, f_hh, f_pp, v_pppp, v_phph, v_phhh, v_pphh,
     return t2
 
 def ccsd_solver(fock_mats, two_body_int, t1initial=None, t2initial=None, eps = 1e-8, maxSteps = 1000, max_diis = 10, 
-                delta = 0, mixing = 0.5, verbose = False, sparse = True, ccs = False, dtype = None): 
+                delta = 0, mixing = 0.5, verbose = False, sparse = True, ccs = False, dtype = None, eps_t = 1e-8): 
     """
     Solves for the correlation energy of a system using the CCSD equations.
     DIIS credit to Daniel G. A. Smith and Lori A. Burns, and The Psi4NumPy Developers, https://github.com/psi4/psi4numpy
@@ -577,6 +577,10 @@ def ccsd_solver(fock_mats, two_body_int, t1initial=None, t2initial=None, eps = 1
     :type ccs:      bool
     :param dtype:   Optional; dtype of numpy arrays
     :type dtype:    dtype
+    :param eps_t:   Optional; max change of the amplitudes per iteration (max norm over t1 and t2 of the
+                    unmixed update); converged only if this and the energy criterion hold.
+                    Stopping on the amplitudes requires mixing < 1
+    :type eps_t:    float
     :returns:   correlation energy, t1, and t2
     :rtype:     float, numpy array, numpy array
     """
@@ -625,10 +629,15 @@ def ccsd_solver(fock_mats, two_body_int, t1initial=None, t2initial=None, eps = 1
                                                       sparse=sparse,dtype=dtype)
         # Compute new CCSD energy
         energy = ccsd_energy(f_ph,v_pphh, t2, t1)        
+        # Largest change of the unmixed amplitude update
+        amp = np.max(np.abs(t1 - oldT1), initial=0.)
+        if not ccs:
+            amp = max(amp, np.max(np.abs(t2 - oldT2), initial=0.))
+        amp /= (1. - mixing)
         if verbose:
             print(f'Step {i+1}: {energy}', "difference =", abs(energy - prevEnergy) / abs(energy))
         # Check if we are done
-        if (energy == 0 and prevEnergy == 0) or abs(energy - prevEnergy) / abs(energy) < eps:
+        if ((energy == 0 and prevEnergy == 0) or abs(energy - prevEnergy) / abs(energy) < eps) and amp < eps_t:
             if verbose:
                 print(f'Energy found in {i+1} iterations')
             return energy, t1, t2
