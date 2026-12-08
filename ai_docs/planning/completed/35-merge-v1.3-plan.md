@@ -24,6 +24,8 @@ conflicts. Decided by Matthias (2026-12-08).
 
 ### 1. Merge the v1.3 tag (3c33481)
 
+**COMPLETED**
+
 Merge with a merge commit. The conflicts in `NuLattice/CCM/coupled_cluster.py`,
 `NuLattice/CCM/three_body_utils.py` and `NuLattice/HF/hartree_fock.py` keep the
 migration branch's version (the JAX code; the NumPy v1.3 code of these files
@@ -31,6 +33,8 @@ is in `NuLattice/_reference/`). The only file the merge changes is
 `docs/source/conf.py` (`release = '1.3'`).
 
 ### 2. Checks
+
+**COMPLETED**
 
 `NuLattice/_reference/` equals `NuLattice/` of v1.3 once the import rewrite
 of step 4.01 is undone. The full suite stays green.
