@@ -15,9 +15,9 @@ import sys
 import os
 from concurrent.futures import ProcessPoolExecutor
 
-import NuLattice.lattice as lat
-import NuLattice.constants as consts
-import NuLattice.operators.one_body_operators as ob_ops
+import NuLattice._reference.lattice as lat
+import NuLattice._reference.constants as consts
+import NuLattice._reference.operators.one_body_operators as ob_ops
 
 def rho_mult_NO(rho_1, rho_2, mult, max_mem = 0):
     """

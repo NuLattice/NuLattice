@@ -10,7 +10,7 @@ __date__      = "2025-07-26"
 import copy
 import numpy as np
 
-from NuLattice.constants import hbarc, mass
+from NuLattice._reference.constants import hbarc, mass
 
 
 def phys_unit(a_lat):
