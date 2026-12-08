@@ -5,3 +5,4 @@ opt-einsum
 jupyter
 sphinx 
 pydata-sphinx-theme
+jax==0.7.1
