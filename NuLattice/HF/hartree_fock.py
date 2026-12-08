@@ -13,12 +13,13 @@ from typing import Literal
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from NuLattice.utils._jax_types import ShardingManager, OneBodyOperator, TwoBodyOperator, ThreeBodyOperator
 
 from .davidson import davidson_eigh
 
-HERM_TOL = 1.e-10  # relative tolerance for the hermiticity check of the Fock matrix (as in _reference)
+HERM_TOL = 1.e-10  # relative tolerance for the hermiticity check of operators and density (as in _reference)
 AUFBAU_TOL = 100.0  # relative tolerance (in units of eps) of the aufbau check after a converged Davidson run
 
 Array = jax.Array
@@ -238,7 +239,8 @@ def solve_HF(
                                 dropped below eps (and, for Davidson, the final density is an aufbau
                                 state of its Fock matrix; otherwise a warning is issued)
     :rtype:                   tuple[jax.Array, jax.Array, bool]
-    :raises ValueError:       if diagonalizer is neither "dense" nor "davidson"
+    :raises ValueError:       if diagonalizer is neither "dense" nor "davidson", or if an operator or
+                              the initial density is not Hermitian (checked once, before iterating)
     """
 
     if diagonalizer not in {"davidson", "dense"}:
@@ -251,6 +253,14 @@ def solve_HF(
     if op3 is None:
         op3 = ThreeBodyOperator.empty(len(dens))
 
+    for name, herm_err in (("one-body operator", _list_hermiticity_error(op1.indices, op1.values, 1)),
+                           ("two-body operator", _list_hermiticity_error(op2.indices, op2.values, 2)),
+                           ("three-body operator", _list_hermiticity_error(op3.indices, op3.values, 3)),
+                           ("initial density", _matrix_hermiticity_error(dens))):
+        if herm_err > HERM_TOL:
+            raise ValueError(f"{name} is not Hermitian (relative max |O - O^dagger| = {herm_err:.3e}); "
+                             "check that the density and the operators are Hermitian")
+
     h1_dense, v2_idx, v2_val, w3_idx, w3_val, _density = _prepare_inputs(
         op1, op2, op3, dens, sm
     )
@@ -262,7 +272,7 @@ def solve_HF(
     occupied_orbitals = _guess_occupied_orbitals_from_density(_density, npart)
 
     for i in range(max_iter):
-        occupied_orbitals, energy, _density, diff_density, herm_err = _iterate_hf_equations(
+        occupied_orbitals, energy, _density, diff_density = _iterate_hf_equations(
             _density,
             h1_dense,
             v2_idx,
@@ -275,10 +285,6 @@ def solve_HF(
             diagonalizer,
             davidson_max_iter,
         )
-
-        if herm_err > HERM_TOL:
-            raise ValueError(f"Fock matrix is not Hermitian (relative max |F - F^dagger| = {herm_err:.3e}); "
-                             "check that the density and the operators are Hermitian")
 
         dE = jnp.abs(energy - prev_energy)
 
@@ -568,15 +574,12 @@ def _iterate_hf_equations(
                                   updated density after mixing with the incoming one
                                 * **residual_density** (*jax.Array((), dtype=float)*) -- summed
                                   absolute change of the unmixed density
-                                * **herm_err** (*jax.Array((), dtype=float)*) -- max |F - F^dagger|
-                                  of the Fock matrix before symmetrization, relative to max(1, max |F|)
-    :rtype:                     tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]
+    :rtype:                     tuple[jax.Array, jax.Array, jax.Array, jax.Array]
     """
-    fock_2b = _contract_2nf_fused(v2_idx, v2_val, density)
-    fock_3b = _contract_3nf_fused(w3_idx, w3_val, density)
-    raw_fock = h1 + fock_2b + 0.5 * fock_3b
-    herm_err = jnp.max(jnp.abs(raw_fock - _adjoint(raw_fock))) / jnp.maximum(1.0, jnp.max(jnp.abs(raw_fock)))
-    fock = _make_hermitian(raw_fock)
+    fock_2b, fock_3b = _build_2b_and_3b_fock_matrices(
+        density, v2_idx, v2_val, w3_idx, w3_val
+    )
+    fock = _build_full_fock_matrix(h1, fock_2b, fock_3b)
     energy = _compute_hf_energy_from_fock_matrices(density, h1, fock_2b, fock_3b)
 
     _, orbitals = (
@@ -591,7 +594,79 @@ def _iterate_hf_equations(
     mixed_density = (1.0 - mixing_param) * density + mixing_param * new_density
     residual_density = jnp.sum(jnp.abs(mixed_density - density)) / mixing_param
 
-    return occupied_orbitals, energy, mixed_density, residual_density, herm_err
+    return occupied_orbitals, energy, mixed_density, residual_density
+
+
+def _list_hermiticity_error(indices, values, nbody):
+    """
+    relative deviation from hermiticity of the operator stored as an index/value list
+
+    Each stored element <bra|O|ket> enters the contractions through its
+    antisymmetrized combinations, so the bra and ket index tuples are sorted
+    (with the sign of the permutation) and elements with a repeated index drop
+    out. The summed canonical elements must satisfy O(bra,ket) = conj O(ket,bra);
+    then the Fock matrix of every Hermitian density is Hermitian.
+
+    :param indices: index tuples of the stored elements, bra indices first
+    :type indices:  array-like of shape (num_ele, 2*nbody)
+    :param values:  stored matrix elements
+    :type values:   array-like of shape (num_ele,)
+    :param nbody:   number of bra (and ket) indices
+    :type nbody:    int
+    :return:        max |O(bra,ket) - conj O(ket,bra)| / max(1, max |O|)
+    :rtype:         float
+    """
+    idx = np.asarray(indices).astype(np.int64)
+    val = np.asarray(values)
+    if len(val) == 0:
+        return 0.0
+
+    def canonical(block):
+        order = np.argsort(block, axis=1, kind="stable")
+        ordered = np.take_along_axis(block, order, axis=1)
+        inversions = np.zeros(len(block), dtype=int)
+        for i in range(nbody):
+            for j in range(i + 1, nbody):
+                inversions += order[:, i] > order[:, j]
+        sign = np.where(inversions % 2 == 0, 1.0, -1.0)
+        if nbody > 1:
+            sign[np.any(ordered[:, 1:] == ordered[:, :-1], axis=1)] = 0.0
+        return ordered, sign
+
+    bra, sign_bra = canonical(idx[:, :nbody])
+    ket, sign_ket = canonical(idx[:, nbody:])
+    elem = val * sign_bra * sign_ket
+    keep = elem != 0
+    if not keep.any():
+        return 0.0
+    rows = np.concatenate([np.hstack([bra, ket])[keep], np.hstack([ket, bra])[keep]])
+    diffs = np.concatenate([elem[keep], -np.conj(elem[keep])])
+    _, inverse = np.unique(rows, axis=0, return_inverse=True)
+    inverse = inverse.reshape(-1)
+    total = np.zeros(inverse.max() + 1, dtype=np.result_type(diffs.dtype, np.complex128))
+    np.add.at(total, inverse, diffs)
+    return float(np.max(np.abs(total)) / max(1.0, np.max(np.abs(elem))))
+
+
+def _matrix_hermiticity_error(matrix, block=1024):
+    """
+    relative deviation from hermiticity of a square matrix, computed on the host in row blocks
+    (no full-size temporaries)
+
+    :param matrix: square matrix
+    :type matrix:  array-like of shape (n, n)
+    :param block:  number of rows compared at a time
+    :type block:   int
+    :return:       max |M - M^dagger| / max(1, max |M|)
+    :rtype:        float
+    """
+    m = np.asarray(matrix)
+    err, scale = 0.0, 1.0
+    for start in range(0, m.shape[0], block):
+        rows = m[start:start + block]
+        err = max(err, float(np.max(np.abs(rows - m[:, start:start + block].conj().T))))
+        scale = max(scale, float(np.max(np.abs(rows))))
+    return err / scale
 
 
 def _prepare_inputs(
