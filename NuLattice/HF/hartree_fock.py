@@ -635,9 +635,9 @@ def _prepare_inputs(
     w3_idx, w3_val = op3.to_jax_indices_and_values()
 
     if sm is not None:
-        assert (
-            sm.num_nodes == 1 or sm.num_gpus == 1
-        ), "HF expects 1D mesh, ensure sm.num_nodes or sm.num_gpus is 1"
+        if not (sm.num_nodes == 1 or sm.num_gpus == 1):
+            raise ValueError(f"HF needs a one-dimensional mesh, got {sm.num_nodes} x {sm.num_gpus}; "
+                             "use ShardingManager(1, N) for HF")
         h1 = sm.prepare(op1.to_dense(), rank=0)
         density = sm.prepare(density, rank=0)
         v2_idx = sm.prepare(v2_idx)
