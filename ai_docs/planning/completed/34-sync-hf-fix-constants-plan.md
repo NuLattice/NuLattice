@@ -22,9 +22,13 @@ reference `NuLattice/_reference/`, as in step 4.02. Decided by Matthias
 
 ### 1. Merge `fix/hf-density-index-order` (f425530)
 
+**COMPLETED**
+
 Merge the branch unchanged.
 
 ### 2. Mirror the same diff into `_reference`
+
+**COMPLETED**
 
 Apply `git diff de2e26e f425530 -- NuLattice/` to `NuLattice/_reference/`
 unchanged. The full suite stays green.
