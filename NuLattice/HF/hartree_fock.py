@@ -165,7 +165,7 @@ def make_HF_ham(
     if op3 is None:
         op3 = ThreeBodyOperator.empty(len(dens))
 
-    fock = jnp.asarray(op1.to_dense().astype(dens.dtype))
+    fock = jnp.asarray(op1.to_dense().astype(jnp.result_type(op1.values.dtype, dens.dtype)))
     fock += _contract_2nf(op2, dens)
     fock += 0.5 * _contract_3nf(op3, dens)
     return fock
@@ -339,10 +339,10 @@ def _contract_2nf_fused(indices: Array, values: Array, density: Array) -> Array:
     n = density.shape[0]
     dtype = jnp.result_type(values.dtype, density.dtype)
     res = jnp.zeros((n, n), dtype=dtype)
-    res = res.at[p, r].add(+values * density[q, s])
-    res = res.at[q, r].add(-values * density[p, s])
-    res = res.at[p, s].add(-values * density[q, r])
-    res = res.at[q, s].add(+values * density[p, r])
+    res = res.at[p, r].add(+values * density[s, q])
+    res = res.at[q, r].add(-values * density[s, p])
+    res = res.at[p, s].add(-values * density[r, q])
+    res = res.at[q, s].add(+values * density[r, p])
     return res
 
 
@@ -372,33 +372,33 @@ def _contract_3nf_fused(indices: Array, values: Array, density: Array) -> Array:
     res = jnp.zeros((n, n), dtype=dtype)
 
     res = res.at[a, d].add(
-        v2 * (density[b, e] * density[c, f] - density[c, e] * density[b, f])
+        v2 * (density[e, b] * density[f, c] - density[e, c] * density[f, b])
     )
     res = res.at[b, d].add(
-        v2 * (density[c, e] * density[a, f] - density[a, e] * density[c, f])
+        v2 * (density[e, c] * density[f, a] - density[e, a] * density[f, c])
     )
     res = res.at[c, d].add(
-        v2 * (density[a, e] * density[b, f] - density[b, e] * density[a, f])
+        v2 * (density[e, a] * density[f, b] - density[e, b] * density[f, a])
     )
 
     res = res.at[a, e].add(
-        v2 * (density[b, f] * density[c, d] - density[c, f] * density[b, d])
+        v2 * (density[f, b] * density[d, c] - density[f, c] * density[d, b])
     )
     res = res.at[b, e].add(
-        v2 * (density[c, f] * density[a, d] - density[a, f] * density[c, d])
+        v2 * (density[f, c] * density[d, a] - density[f, a] * density[d, c])
     )
     res = res.at[c, e].add(
-        v2 * (density[a, f] * density[b, d] - density[b, f] * density[a, d])
+        v2 * (density[f, a] * density[d, b] - density[f, b] * density[d, a])
     )
 
     res = res.at[a, f].add(
-        v2 * (density[b, d] * density[c, e] - density[c, d] * density[b, e])
+        v2 * (density[d, b] * density[e, c] - density[d, c] * density[e, b])
     )
     res = res.at[b, f].add(
-        v2 * (density[c, d] * density[a, e] - density[a, d] * density[c, e])
+        v2 * (density[d, c] * density[e, a] - density[d, a] * density[e, c])
     )
     res = res.at[c, f].add(
-        v2 * (density[a, d] * density[b, e] - density[b, d] * density[a, e])
+        v2 * (density[d, a] * density[e, b] - density[d, b] * density[e, a])
     )
     return res
 
