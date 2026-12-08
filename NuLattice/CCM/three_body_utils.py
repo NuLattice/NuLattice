@@ -11,7 +11,7 @@ from NuLattice.utils._jax_types import ThreeBodyOperator, TwoBodyOperator
 def get_3NF(
     part: List[int],
     hole: List[int],
-    op3: ThreeBodyOperator,
+    my3body: ThreeBodyOperator,
 ) -> Tuple[ThreeBodyOperator, ...]:
     """
     Sorts raw three-body matrix elements into 9 blocks using JAX vectorized ops.
@@ -20,7 +20,7 @@ def get_3NF(
     """
     nstat = len(part) + len(hole)
 
-    indices, values = op3.indices, op3.values
+    indices, values = my3body.indices, my3body.values
 
     max_idx = int(jnp.max(indices))
 

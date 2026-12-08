@@ -8,11 +8,16 @@ import inspect
 
 
 def public_functions(module):
-    """Names of the public functions defined in module itself (not imported, no leading underscore)."""
+    """Names of the public functions defined in module itself (not imported, no leading underscore).
+
+    jax.jit-wrapped functions count as functions (they keep __module__ and __wrapped__).
+    """
     return {
         name
-        for name, func in inspect.getmembers(module, inspect.isfunction)
-        if func.__module__ == module.__name__ and not name.startswith("_")
+        for name, obj in vars(module).items()
+        if (inspect.isfunction(obj) or (callable(obj) and hasattr(obj, "__wrapped__")))
+        and getattr(obj, "__module__", None) == module.__name__
+        and not name.startswith("_")
     }
 
 
