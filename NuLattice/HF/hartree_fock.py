@@ -217,7 +217,8 @@ def solve_HF(op1, op2, op3, dens, mix=0.5, eps=1.e-8, max_iter=100, verbose=Fals
                  where rho_new = C_occ C_occ^dagger is the unmixed density obtained from
                  the Fock matrix of rho_old (independent of mix)
     :type eps:   float
-    :param max_iter:  maximum number of HF iterations
+    :param max_iter:  maximum number of HF iterations; for max_iter < 1 no iteration is done and the
+                      initial state is returned (energy of dens, natural orbitals of dens, False)
     :type max_iter:   float
     :return:     energy, orthogonal transformation matrix that diagonalizes
                  the HF Hamiltonian (the first A columns are occupied), converged
@@ -226,6 +227,11 @@ def solve_HF(op1, op2, op3, dens, mix=0.5, eps=1.e-8, max_iter=100, verbose=Fals
     converged = False
     my_dens=dens.copy()
     erg0 = HF_energy(op1, op2, op3, my_dens)
+    if max_iter < 1:
+        # no iteration: the initial state, i.e., the energy of dens and its natural orbitals
+        # (largest occupation first, so that the first A columns span the occupied space)
+        occ, vecs = np.linalg.eigh(my_dens)
+        return erg0, vecs[:, ::-1], converged
     for i in range(max_iter):
         erg, new_dens, vecs = HF_iter(op1, op2, op3, my_dens, mix=mix)
         diff = np.abs(erg-erg0)
