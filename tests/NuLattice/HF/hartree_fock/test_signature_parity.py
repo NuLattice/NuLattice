@@ -11,7 +11,8 @@ EXCEPTIONS = {
     "HF_energy": {"removed": {"w3_sparse"}, "appended": set()},
     "init_density": {"removed": set(), "appended": set()},
     "make_HF_ham": {"removed": set(), "appended": set()},
-    "solve_HF": {"removed": set(), "appended": {"davidson_max_iter", "sm", "diagonalizer", "keep_all_orbitals"}},
+    "solve_HF": {"removed": set(), "appended": {"davidson_max_iter", "sm", "diagonalizer", "keep_all_orbitals",
+                                                "check_aufbau"}},
 }
 # Public in the reference, private in the JAX module by decision.
 REFERENCE_ONLY = {"HF_iter", "contract_2nf", "contract_3nf", "contract_3nf_sparse", "get_1body_matrix"}
