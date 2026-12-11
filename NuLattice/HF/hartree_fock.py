@@ -189,6 +189,7 @@ def solve_HF(
     sm: ShardingManager | None = None,
     diagonalizer: EigenSolver = "davidson",
     keep_all_orbitals: bool = True,
+    check_aufbau: bool = True,
 ) -> tuple[Array, Array, bool]:
     """
     Solve the Hartree-Fock problem
@@ -200,7 +201,11 @@ def solve_HF(
     if keep_all_orbitals is True. After a converged Davidson run, the dense
     spectrum of the final Fock matrix is also used to check that the density
     is an aufbau (lowest-A) state; if not, a warning is issued and converged
-    is False.
+    is False. With check_aufbau=False this check is skipped: energy and
+    converged are those of the Davidson iteration, and there is no dense
+    diagonalization unless keep_all_orbitals is True. The orbitals of that
+    diagonalization span the final density in their first A columns only if
+    the density is an aufbau state.
 
     Any operator given as None is replaced by an empty operator of the
     appropriate rank, i.e., it does not contribute to the Hamiltonian.
@@ -231,6 +236,10 @@ def solve_HF(
     :type diagonalizer:       EigenSolver
     :param keep_all_orbitals: if True, return all orbitals; if False, return only the occupied ones
     :type keep_all_orbitals:  bool
+    :param check_aufbau:      if True, check after a converged Davidson run that the density is an
+                              aufbau state of its Fock matrix (dense diagonalization of the full Fock
+                              matrix); if False, skip the check
+    :type check_aufbau:       bool
     :returns:                 * **energy** (*jax.Array((), dtype=float)*) -- Hartree-Fock energy of
                                 the final iteration
                               * **orbs** (*jax.Array((:,:), dtype=float or complex)*) -- transformation
@@ -238,8 +247,9 @@ def solve_HF(
                                 occupied. Only the occupied columns are returned if keep_all_orbitals
                                 is False
                               * **converged** (*bool*) -- True if the change of the density matrix
-                                dropped below eps (and, for Davidson, the final density is an aufbau
-                                state of its Fock matrix; otherwise a warning is issued)
+                                dropped below eps (and, for Davidson with check_aufbau, the final
+                                density is an aufbau state of its Fock matrix; otherwise a warning is
+                                issued)
     :rtype:                   tuple[jax.Array, jax.Array, bool]
     :raises ValueError:       if diagonalizer is neither "dense" nor "davidson", or if an operator or
                               the initial density is not Hermitian (checked once, before iterating)
@@ -307,7 +317,7 @@ def solve_HF(
 
         prev_energy = energy
 
-    check_aufbau = converged and diagonalizer == "davidson"
+    check_aufbau = check_aufbau and converged and diagonalizer == "davidson"
     if keep_all_orbitals or check_aufbau:
         fock_2b, fock_3b = _build_2b_and_3b_fock_matrices(
             _density, v2_idx, v2_val, w3_idx, w3_val
