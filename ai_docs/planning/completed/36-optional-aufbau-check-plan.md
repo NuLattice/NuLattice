@@ -24,6 +24,8 @@ False, `solve_HF` returns what the Davidson solver gives.
 
 ### 1. Tests for the flag
 
+**COMPLETED**
+
 - Signature parity: `check_aufbau` is a documented JAX-only parameter of
   `solve_HF`, appended after the reference parameters.
 - 3H trap with `check_aufbau=False`: no warning, `converged=True`, and the
@@ -32,6 +34,8 @@ False, `solve_HF` returns what the Davidson solver gives.
   matrix is built after the loop; with the default it is.
 
 ### 2. Add the flag
+
+**COMPLETED**
 
 Append `check_aufbau: bool = True` to `solve_HF` and skip the check when it
 is False. Docstrings updated.
