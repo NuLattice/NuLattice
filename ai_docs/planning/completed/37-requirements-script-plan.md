@@ -31,16 +31,22 @@ it to `examples/requirements.py`, and fix what gives wrong results:
 
 ### 1. Import the script
 
+**COMPLETED**
+
 Copy `examples/requirements.py` from vivek-booshan/NuLattice `jax`
 (0372bbf) unchanged, with Vivek Booshan as author.
 
 ### 2. Expose the enumeration
+
+**COMPLETED**
 
 Move the loop over nodes and GPUs per node into a function that returns
 the compatible configurations, with unchanged behavior, so that tests can
 call it.
 
 ### 3. Tests
+
+**COMPLETED**
 
 - The configurations are exactly the square device counts q^2 (nodes x
   GPUs per node, at most 8 per node) for which q divides both the
@@ -50,6 +56,8 @@ call it.
   axis, fail on the particle axis, and pass).
 
 ### 4. Fix the script
+
+**COMPLETED**
 
 Require the hole states to be divisible by q, print the per-axis shard
 length, drop the report lines for tensors NuLattice does not have, and
