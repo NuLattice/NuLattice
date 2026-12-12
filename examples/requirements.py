@@ -1,6 +1,21 @@
 import math
 import argparse
 
+def compatible_configurations(L, n_occ, max_nodes=1000):
+    """Return (nodes, GPUs per node, total GPUs, shard length) for every allocation
+    of at most 8 GPUs per node that sharded CCSD can use on a square mesh."""
+    n_virt = (L**3) * 4 - n_occ
+    configs = []
+    for nodes in range(1, max_nodes + 1):
+        for gpn in range(1,9):
+            total_gpus = nodes * gpn
+            if int(math.sqrt(total_gpus))**2 != total_gpus:
+                continue
+            gpu_sqrt = int(math.sqrt(total_gpus))
+            if n_virt % gpu_sqrt == 0:
+                configs.append((nodes, gpn, total_gpus, n_virt // total_gpus))
+    return configs
+
 def calculate_requirements(L, n_occ, max_nodes=1000, dtype_bytes=8):
     n_stat = (L**3) * 4
     n_virt = n_stat - n_occ
@@ -29,20 +44,12 @@ def calculate_requirements(L, n_occ, max_nodes=1000, dtype_bytes=8):
     print(f"{'Nodes':>5} | {'GPN':>3} | {'Total GPUs':>10} | {'Shard Size':>10} | {'Vpphh Size':>10}")
     print("-" * 50)
 
-    found_any = False
-    for nodes in range(1, max_nodes + 1):
-        for gpn in range(1,9):
-            total_gpus = nodes * gpn
-            if int(math.sqrt(total_gpus))**2 != total_gpus:
-                continue
-            gpu_sqrt = int(math.sqrt(total_gpus))
-            if n_virt % gpu_sqrt == 0:
-                shard_len = n_virt // total_gpus
-                shard_mem = v_pphh_gb / total_gpus
-                print(f"{nodes:5d} | {gpn:3d} | {total_gpus:10d} | {shard_len:10d} | {shard_mem:10f}")
-                found_any = True
+    configs = compatible_configurations(L, n_occ, max_nodes)
+    for nodes, gpn, total_gpus, shard_len in configs:
+        shard_mem = v_pphh_gb / total_gpus
+        print(f"{nodes:5d} | {gpn:3d} | {total_gpus:10d} | {shard_len:10d} | {shard_mem:10f}")
 
-    if not found_any:
+    if not configs:
         print(f"No configurations found. N_virt={n_virt} is prime(-ish).")
         print("You must add padding to allow sharding.")
 
