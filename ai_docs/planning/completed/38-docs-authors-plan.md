@@ -22,6 +22,8 @@ alphabetical order by last name, including Vivek Booshan.
 
 ### 1. Authors page and title-page author
 
+**COMPLETED**
+
 Set `author` and `copyright` in `docs/source/conf.py` to "The NuLattice
 authors"; add `docs/source/authors.rst` and list it last in the toctree of
 `docs/source/index.rst`. Check: `make latexpdf` and `make html` build; the
