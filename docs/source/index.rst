@@ -7,3 +7,4 @@ NuLattice documentation
 
    start
    api
+   authors
