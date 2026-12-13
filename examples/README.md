@@ -44,6 +44,13 @@ using exact diagonalization.
 
 `Example_IMSRG` performs an IMSRG(2) computation of helium-3.
 
+## `requirements`
+
+`requirements` lists the node and GPU counts that sharded CCSD can use for a lattice extent and a number of occupied states,
+for example `python3 requirements.py --L 9 --occ 16 --nodes 4`.
+The device count must be a square, q x q, and q must divide both the particle and the hole states.
+The script also prints the sizes of the largest dense blocks and the size of one shard of the particle-particle-hole-hole block per GPU.
+
 ## Reproduction scripts for publications
 
 ### arXiv:2509.08771
