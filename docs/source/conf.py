@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.abspath("../../NuLattice"))
 project = 'NuLattice'
 copyright = '2026, The NuLattice authors'
 author = 'The NuLattice authors'
-release = '1.3'
+release = '2.0'
 
 extensions = [
    'sphinx.ext.duration',
