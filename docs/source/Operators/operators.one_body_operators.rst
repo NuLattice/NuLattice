@@ -25,6 +25,7 @@
       pauli_tau_z
       rho_op
       smear_local
+      sparse1b_to_list
       spin_x
       spin_y
       spin_z

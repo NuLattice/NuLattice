@@ -9,11 +9,7 @@
    .. autosummary::
    
       HF_energy
-      HF_iter
-      contract_2nf
-      contract_3nf
-      contract_3nf_sparse
-      get_1body_matrix
+      evaluate_slater_determinant_expectation_value
       init_density
       make_HF_ham
       solve_HF

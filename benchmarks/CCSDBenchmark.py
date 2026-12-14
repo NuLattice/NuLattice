@@ -1,7 +1,8 @@
 import sys, pathlib
 sys.path.append(str(pathlib.Path(__file__).parent))
 sys.path.append(str(pathlib.Path(__file__).parent / ".."))
-import NuLattice.CCM.coupled_cluster as ccm
+# dense vs sparse paths exist only in the numpy reference implementation
+import NuLattice._reference.CCM.coupled_cluster as ccm
 import numpy as np
 
 this_directory = pathlib.Path(__file__).parent

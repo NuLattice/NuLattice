@@ -5,9 +5,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, os.path.abspath("../../NuLattice"))
 
 project = 'NuLattice'
-copyright = '2026, M. Rothman, B. Johnson-Toth, G. Hagen, M. Heinz, T. Papenbrock'
-author = 'M. Rothman, B. Johnson-Toth, G. Hagen, M. Heinz, T. Papenbrock'
-release = '1.3'
+copyright = '2026, The NuLattice authors'
+author = 'The NuLattice authors'
+release = '2.0'
 
 extensions = [
    'sphinx.ext.duration',

@@ -10,6 +10,7 @@
    
       ccsd_energy
       ccsd_solver
+      error_dot
       get_all_interactions
       get_fock_matrices
       get_norm_ord_int

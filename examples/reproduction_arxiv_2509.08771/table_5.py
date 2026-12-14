@@ -3,6 +3,7 @@ sys.path.append(str(pathlib.Path(__file__).parent / ".." / ".."))
 import NuLattice.lattice as lat
 import NuLattice.references as ref
 import NuLattice.CCM.coupled_cluster as ccm
+from NuLattice.utils._jax_types import OneBodyOperator, TwoBodyOperator, ThreeBodyOperator
 import NuLattice.FCI.few_body_diagonalization as fbd
 from NuLattice.IMSRG import normal_ordering
 from NuLattice.IMSRG import ode_solver
@@ -74,7 +75,8 @@ for i in params:
     #CCSD
     #Compute 3He
     refEn, fock_mats, two_body_int = ccm.get_norm_ordered_ham(
-    myL, ref.ref_3He_gs, myTkin, mycontact, my3body, sparse=True, NO2B=True)
+    myL, ref.ref_3He_gs, OneBodyOperator.from_list(myTkin, nstat), TwoBodyOperator.from_list(mycontact, nstat),
+    ThreeBodyOperator.from_list(my3body, nstat), NO2B=True)
 
     corrEn, t1, t2 = ccm.ccsd_solver(fock_mats, two_body_int, eps = 1.e-8, maxSteps = 100, 
                                 max_diis = 10)
@@ -83,7 +85,8 @@ for i in params:
 
     #Compute 4He
     refEn, fock_mats, two_body_int = ccm.get_norm_ordered_ham(
-    myL, ref.ref_4He_gs, myTkin, mycontact, my3body, sparse=True, NO2B=True)
+    myL, ref.ref_4He_gs, OneBodyOperator.from_list(myTkin, nstat), TwoBodyOperator.from_list(mycontact, nstat),
+    ThreeBodyOperator.from_list(my3body, nstat), NO2B=True)
 
     corrEn, t1, t2 = ccm.ccsd_solver(fock_mats, two_body_int, eps = 1.e-8, maxSteps = 100, 
                                 max_diis = 10)
