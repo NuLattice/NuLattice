@@ -3,7 +3,7 @@
 @../development-style.md
 @../unit-tests.md
 
-# Docs author list plan
+# Docs author list and version 2.0 plan
 
 ## Goal
 
@@ -29,3 +29,11 @@ authors"; add `docs/source/authors.rst` and list it last in the toctree of
 `docs/source/index.rst`. Check: `make latexpdf` and `make html` build; the
 PDF title page shows "The NuLattice authors" and the Authors chapter comes
 after the API reference.
+
+### 2. Version number 2.0
+
+**COMPLETED**
+
+Added by Matthias (2026-12-14): set `release` in `docs/source/conf.py` to
+2.0 (the JAX migration is NuLattice v2). Check: the PDF title page shows
+"Release 2.0".
