@@ -26,12 +26,16 @@ No code changes, only docstrings and `docs/source`. Check for every step:
 
 ### 1. Docstring formatting
 
+**COMPLETED**
+
 Fix the docstrings that Sphinx warns about and those that render wrongly
 without a warning. Docstrings that `_reference` shares get the same fix.
 Check: no docstring warnings; no literal `:param` or `$` in the output; the
 code without docstrings is unchanged.
 
 ### 2. Pages for the undocumented modules
+
+**COMPLETED**
 
 Add `HF.davidson` to the Hartree Fock section, `operators.jax_adapters` to
 the Operators section, and a Utilities section with `utils._jax_types`.
@@ -40,6 +44,8 @@ module in `NuLattice` (without `_reference`) has a page, and every function
 and class in them is listed.
 
 ### 3. Docstrings lost in the JAX migration
+
+**COMPLETED**
 
 Port the docstrings of the CCSD setup functions, `t2Iter`, and the
 three-body utilities from `_reference` and adapt them to the JAX versions
@@ -50,11 +56,15 @@ docstring of `t2_final_step` stays as it is.
 
 ### 4. Smaller docstring problems
 
+**COMPLETED**
+
 `nstast` and `mylist` in the FCI module, `spinL`, `min_val` of
 `shortRangeV_3body`, `state` of `site2index`; docstrings for `error_dot`
 and `cond_sharding_constraint`. Shared docstrings also in `_reference`.
 
 ### 5. Check for garbled text
+
+**COMPLETED**
 
 Read the docstrings, the HTML, and the PDF for garbled text and fix what
 turns up.
