@@ -31,5 +31,7 @@ autodoc_default_options = {
     "members": True,
     "undoc-members": False,
     "private-members": True,
-    "member-order": 'bysource'
+    "member-order": 'bysource',
+    "show-inheritance": True
 }
+autoclass_content = "both"
