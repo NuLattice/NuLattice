@@ -38,3 +38,23 @@ the Operators section, and a Utilities section with `utils._jax_types`.
 Show constructor parameters and base classes of classes. Check: every
 module in `NuLattice` (without `_reference`) has a page, and every function
 and class in them is listed.
+
+### 3. Docstrings lost in the JAX migration
+
+Port the docstrings of the CCSD setup functions, `t2Iter`, and the
+three-body utilities from `_reference` and adapt them to the JAX versions
+(operator types, no `sparse` option). Document the Pauli spin and isospin
+operators, also in `_reference`. Decided by Matthias (2026-12-15):
+`constants`, `constants_NLEFT`, and `references` get no docstrings, and the
+docstring of `t2_final_step` stays as it is.
+
+### 4. Smaller docstring problems
+
+`nstast` and `mylist` in the FCI module, `spinL`, `min_val` of
+`shortRangeV_3body`, `state` of `site2index`; docstrings for `error_dot`
+and `cond_sharding_constraint`. Shared docstrings also in `_reference`.
+
+### 5. Check for garbled text
+
+Read the docstrings, the HTML, and the PDF for garbled text and fix what
+turns up.
