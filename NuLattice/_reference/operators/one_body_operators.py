@@ -17,8 +17,9 @@ import NuLattice._reference.constants as consts
 def list_to_sparse1b(mylist, sparsetype="csr"):
     """
     transforms a list of matrix elements of a 1-body operator to a sparse format
+
     :param mylist:     the one-body operator
-    :type mylist:      list of lists [[p,q, val, ...] with int p, q, and real or complex val
+    :type mylist:      list of lists [[p,q, val], ...] with int p, q, and real or complex val
     :param sparsetype: the desired format (only "csr" and "coo" implemented as of now)
     :type sparsetype:  string (only "csr" and "coo" implemented as of now)
     :return:           the sparse matrix of mylist
@@ -35,6 +36,7 @@ def list_to_sparse1b(mylist, sparsetype="csr"):
 def sparse1b_to_list(mat):
     """
     transforms a sparse 1-body operator to a list of matrix elements; the inverse of list_to_sparse1b
+
     :param mat: the one-body operator
     :type mat:  scipy sparse array or matrix of any format, e.g., from list_to_sparse1b
     :return:    the nonzero matrix elements, ordered by row p and then column q; duplicate entries
@@ -232,9 +234,13 @@ def lattice_one(lattice, myL, spin=2, isospin=2):
 def x_k(my_basis,k):
     """
     returns the 1-body matrix representation (as a list) of the operator x_k
-    my_basis: list of basis states
-    k:        direction k=1, 2, or 3 
-    return: 1-body matrix representation (as a list) of the operator x_k
+
+    :param my_basis: list of basis states
+    :type my_basis:  list[(int, int, int, int, int)]
+    :param k:        direction k=1, 2, or 3
+    :type k:         int
+    :return:         1-body matrix representation (as a list) of the operator x_k
+    :rtype:          list[(int, int, int)]
     """
     x=[]
     if k < 1 or k > 3:

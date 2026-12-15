@@ -196,9 +196,9 @@ def t2_H2_pppp(H2, t1, t2, v_pppp):
 
     Notes
     -----
-    - Diagram 1: $H2_{abij} += 0.5 \\sum_{cd} V_{abcd} T2_{cdij}$ (PP-Ladder).
+    - Diagram 1: :math:`H2_{abij} \\mathrel{+}= 0.5 \\sum_{cd} V_{abcd} T2_{cdij}` (PP-Ladder).
       Describes pairs of excited electrons scattering into different virtual states.
-    - Diagram 2: $H2_{abij} += 0.5 P(ij) \\sum_{cd} V_{abcd} T1_{ci} T1_{dj}$.
+    - Diagram 2: :math:`H2_{abij} \\mathrel{+}= 0.5 P(ij) \\sum_{cd} V_{abcd} T1_{ci} T1_{dj}`.
       Describes two independent single excitations interacting to mimic a double.
     """
     ## v_pppp dgrams
@@ -361,6 +361,7 @@ def t2_H2_dense_part2(
     t2 : jax.Array
         Cluster amplitudes for double excitations.
     v_pphh, v_phph, v_phhh, v_hhhh : jax.Array
+        Two body interactions for pphh, phph, phhh, and hhhh, respectively.
     shard_pphh : NamedSharding
         Sharding constraints on the pphh sector.
     shard_phph : NamedSharding
@@ -374,6 +375,7 @@ def t2_H2_dense_part2(
     Notes
     -----
     The diagrams implemented are:
+
     - D6: 0.5 * P(ab) [ t_{ak} * v_{klij} * t_{bl} ] (Double Single-Hole Scattering)
       Two separate T1 excitations "finding each other" via a
       hole-hole scattering event in the potential.
@@ -439,6 +441,7 @@ def t2_H2_dense_part3(
     t2 : jax.Array
         Cluster amplitudes for double excitations.
     v_pphh, v_phph, v_phhh, v_hhhh : jax.Array
+        Two body interactions for pphh, phph, phhh, and hhhh, respectively.
     shard_pphh : NamedSharding
         Sharding constraints on the pphh sector.
     shard_phph : NamedSharding

@@ -273,9 +273,9 @@ def t1Iter(t1, t2, f_ph, f_pp, f_hh, v_phph, v_phhh, v_pphh, v_ppph):
 
     Notes
     -----
-    - The function constructs effective 1-body intermediates $X_{pp}$ and $X_{hh}$
+    - The function constructs effective 1-body intermediates :math:`X_{pp}` and :math:`X_{hh}`
       which include correlations from the 2-body interaction.
-    - Sparse contribution: $H1_{ai} -= 0.5 \\sum_{cdk} V_{cdak} T2_{cdki}$.
+    - Sparse contribution: :math:`H1_{ai} \\mathrel{-}= 0.5 \\sum_{cdk} V_{cdak} T2_{cdki}`.
     - The final step performs an energy denominator division for convergence.
     """
     indices, values = v_ppph
