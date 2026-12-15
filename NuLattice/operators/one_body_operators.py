@@ -450,21 +450,111 @@ def spin_z(lattice, myL, spin=2, isospin=2):
     return mat
 
 def pauli_spin_x(lattice, myL, spin=2, isospin=2):
+    """
+    computes matrix elements for 1-body Pauli matrix sigma_x, i.e., twice the spin-x operator.
+
+    :param lattice:     list of lattice sites returned by get_lattice
+    :type lattice:      list[(int, int, int)]
+    :param myL:         number of lattice sites in each direction
+    :type myL:          int
+    :param spin:        Optional; number of spin degrees of freedom
+    :type spin:         int
+    :param isospin:     Optional; number of isospin degrees of freedom
+    :type isospin:      int
+    :return:            list of tuples [i, j, value] where i and j are indices in the single-particle
+                        basis, and value is the value of the matrix element Tij
+    :rtype:             list[(int, int, float)]
+    """
     return [(p, q, 2 * x) for p, q, x in spin_x(lattice, myL, spin, isospin)]
 
 def pauli_spin_y(lattice, myL, spin=2, isospin=2):
+    """
+    computes matrix elements for 1-body Pauli matrix sigma_y, i.e., twice the spin-y operator.
+
+    :param lattice:     list of lattice sites returned by get_lattice
+    :type lattice:      list[(int, int, int)]
+    :param myL:         number of lattice sites in each direction
+    :type myL:          int
+    :param spin:        Optional; number of spin degrees of freedom
+    :type spin:         int
+    :param isospin:     Optional; number of isospin degrees of freedom
+    :type isospin:      int
+    :return:            list of tuples [i, j, value] where i and j are indices in the single-particle
+                        basis, and value is the value of the matrix element Tij
+    :rtype:             list[(int, int, complex)]
+    """
     return [(p, q, 2 * x) for p, q, x in spin_y(lattice, myL, spin, isospin)]
 
 def pauli_spin_z(lattice, myL, spin=2, isospin=2):
+    """
+    computes matrix elements for 1-body Pauli matrix sigma_z, i.e., twice the spin-z operator.
+
+    :param lattice:     list of lattice sites returned by get_lattice
+    :type lattice:      list[(int, int, int)]
+    :param myL:         number of lattice sites in each direction
+    :type myL:          int
+    :param spin:        Optional; number of spin degrees of freedom
+    :type spin:         int
+    :param isospin:     Optional; number of isospin degrees of freedom
+    :type isospin:      int
+    :return:            list of tuples [i, j, value] where i and j are indices in the single-particle
+                        basis, and value is the value of the matrix element Tij
+    :rtype:             list[(int, int, float)]
+    """
     return [(p, q, 2 * x) for p, q, x in spin_z(lattice, myL, spin, isospin)]
 
 def pauli_tau_x(lattice, myL, spin=2, isospin=2):
+    """
+    computes matrix elements for 1-body Pauli matrix tau_x, i.e., twice the isospin-x operator.
+
+    :param lattice:     list of lattice sites returned by get_lattice
+    :type lattice:      list[(int, int, int)]
+    :param myL:         number of lattice sites in each direction
+    :type myL:          int
+    :param spin:        Optional; number of spin degrees of freedom
+    :type spin:         int
+    :param isospin:     Optional; number of isospin degrees of freedom
+    :type isospin:      int
+    :return:            list of tuples [i, j, value] where i and j are indices in the single-particle
+                        basis, and value is the value of the matrix element Tij
+    :rtype:             list[(int, int, float)]
+    """
     return [(p, q, 2 * x) for p, q, x in tau_x(lattice, myL, spin, isospin)]
 
 def pauli_tau_y(lattice, myL, spin=2, isospin=2):
+    """
+    computes matrix elements for 1-body Pauli matrix tau_y, i.e., twice the isospin-y operator.
+
+    :param lattice:     list of lattice sites returned by get_lattice
+    :type lattice:      list[(int, int, int)]
+    :param myL:         number of lattice sites in each direction
+    :type myL:          int
+    :param spin:        Optional; number of spin degrees of freedom
+    :type spin:         int
+    :param isospin:     Optional; number of isospin degrees of freedom
+    :type isospin:      int
+    :return:            list of tuples [i, j, value] where i and j are indices in the single-particle
+                        basis, and value is the value of the matrix element Tij
+    :rtype:             list[(int, int, complex)]
+    """
     return [(p, q, 2 * x) for p, q, x in tau_y(lattice, myL, spin, isospin)]
 
 def pauli_tau_z(lattice, myL, spin=2, isospin=2):
+    """
+    computes matrix elements for 1-body Pauli matrix tau_z, i.e., twice the isospin-z operator.
+
+    :param lattice:     list of lattice sites returned by get_lattice
+    :type lattice:      list[(int, int, int)]
+    :param myL:         number of lattice sites in each direction
+    :type myL:          int
+    :param spin:        Optional; number of spin degrees of freedom
+    :type spin:         int
+    :param isospin:     Optional; number of isospin degrees of freedom
+    :type isospin:      int
+    :return:            list of tuples [i, j, value] where i and j are indices in the single-particle
+                        basis, and value is the value of the matrix element Tij
+    :rtype:             list[(int, int, float)]
+    """
     return [(p, q, 2 * x) for p, q, x in tau_z(lattice, myL, spin, isospin)]
 
 def p_x(lattice, myL, spin=2, isospin=2):

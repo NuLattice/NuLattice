@@ -1,3 +1,6 @@
+"""
+Provides functions for all of the 3 body interactions
+"""
 from typing import List, Tuple, Union
 
 import jax
@@ -15,8 +18,19 @@ def get_3NF(
 ) -> Tuple[ThreeBodyOperator, ...]:
     """
     Sorts raw three-body matrix elements into 9 blocks using JAX vectorized ops.
+    It also anti-symmetrizes the blocks when indices run over the same set of particle/hole indices.
     Note: This function returns dynamically sized arrays based on the data,
     so it cannot be JIT-compiled as a whole, but it will run very fast via JAX dispatch.
+
+    :param part:    list of particle-space indices
+    :type part:     list[int]
+    :param hole:    list of hole-space indices
+    :type hole:     list[int]
+    :param my3body: three-body operator
+    :type my3body:  ThreeBodyOperator
+    :return:        w_ppp_pph, w_ppp_phh, w_pph_pph, w_ppp_hhh, w_pph_phh,
+                    w_pph_hhh, w_phh_phh, w_phh_hhh, w_hhh_hhh as sparse operators
+    :rtype:         tuple of 9 ThreeBodyOperator
     """
     nstat = len(part) + len(hole)
 
@@ -154,6 +168,14 @@ def _eref_kernel(indices, values):
 
 
 def get_3NF_Eref(w_hhh_hhh: ThreeBodyOperator) -> float:
+    """
+    returns normal-ordering contributions to the reference energy
+
+    :param w_hhh_hhh:   nonzero elements of the three body interaction W^{ijk}_{lmn}
+    :type w_hhh_hhh:    ThreeBodyOperator
+    :return:            contribution to the reference energy from the normal ordered three nucleon force
+    :rtype:             float
+    """
     if len(w_hhh_hhh.values) == 0:
         return 0.0
     return float(_eref_kernel(w_hhh_hhh.indices, w_hhh_hhh.values))
@@ -184,7 +206,22 @@ def get_3NF_fock(
     w_phh_hhh: ThreeBodyOperator,
     w_hhh_hhh: ThreeBodyOperator,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    gets the normal-ordering contributions of the three-body potential to the Fock matrix
 
+    :param hnum:        number of hole states
+    :type hnum:         int
+    :param pnum:        number of particle states
+    :type pnum:         int
+    :param w_phh_phh:   nonzero elements of the three body interaction matrix W^{aij}_{bkl}
+    :type w_phh_phh:    ThreeBodyOperator
+    :param w_phh_hhh:   nonzero elements of the three body interaction matrix W^{aij}_{klm}
+    :type w_phh_hhh:    ThreeBodyOperator
+    :param w_hhh_hhh:   nonzero elements of the three body interaction matrix W^{ijk}_{lmn}
+    :type w_hhh_hhh:    ThreeBodyOperator
+    :return:            contributions to the normal ordered one body matrices f_pp, f_ph, f_hh
+    :rtype:             numpy array, numpy array, numpy array
+    """
     f_pp = np.zeros((pnum, pnum), dtype=np.float64)
     f_ph = np.zeros((pnum, hnum), dtype=np.float64)
     f_hh = np.zeros((hnum, hnum), dtype=np.float64)
@@ -226,6 +263,29 @@ def get_3NF_tbme(
     pnum: int,
     hnum: int,
 ) -> Tuple[Union[TwoBodyOperator, np.ndarray], ...]:
+    """
+    Finds the normal-ordering contributions of the three-body potential to the two-body matrix elements
+
+    :param w_pph_pph:   nonzero elements of the three body interaction matrix W^{abi}_{cdj}
+    :type w_pph_pph:    ThreeBodyOperator
+    :param w_pph_phh:   nonzero elements of the three body interaction matrix W^{acj}_{bkl}
+    :type w_pph_phh:    ThreeBodyOperator
+    :param w_pph_hhh:   nonzero elements of the three body interaction matrix W^{abi}_{jkl}
+    :type w_pph_hhh:    ThreeBodyOperator
+    :param w_phh_phh:   nonzero elements of the three body interaction matrix W^{aij}_{bkl}
+    :type w_phh_phh:    ThreeBodyOperator
+    :param w_phh_hhh:   nonzero elements of the three body interaction matrix W^{aij}_{klm}
+    :type w_phh_hhh:    ThreeBodyOperator
+    :param w_hhh_hhh:   nonzero elements of the three body interaction matrix W^{ijk}_{lmn}
+    :type w_hhh_hhh:    ThreeBodyOperator
+    :param pnum:        number of particle states
+    :type pnum:         int
+    :param hnum:        number of hole states
+    :type hnum:         int
+    :return:            contributions to the normal ordered two body matrices v_pppp, v_ppph, v_pphh,
+                        v_phph, v_phhh, v_hhhh; v_pppp and v_ppph as sparse operators
+    :rtype:             TwoBodyOperator, TwoBodyOperator, numpy array, numpy array, numpy array, numpy array
+    """
     nstat = pnum + hnum
 
     v_pphh = np.zeros((pnum, pnum, hnum, hnum), dtype=np.float64)

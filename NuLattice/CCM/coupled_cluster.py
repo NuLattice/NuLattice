@@ -53,6 +53,26 @@ def get_fock_matrices(
     v_hhhh: jnp.array,
     dtype=None,
 ) -> Tuple[jnp.array, jnp.array, jnp.array]:
+    """
+    constructs fock matrices from one-body interaction and rank-4 tensors of two-body force
+
+    :param part:    list of particle indices
+    :type part:     list[int]
+    :param hole:    list of hole indices
+    :type hole:     list[int]
+    :param myTkin:  one-body operator
+    :type myTkin:   OneBodyOperator
+    :param v_phph:  two body interaction matrix V^{ai}_{bj}
+    :type v_phph:   numpy array
+    :param v_phhh:  two body interaction matrix V^{ai}_{jk}
+    :type v_phhh:   numpy array
+    :param v_hhhh:  two body interaction matrix V^{ij}_{kl}
+    :type v_hhhh:   numpy array
+    :param dtype:   Optional; dtype of the one-body part, dtype of v_phph if None
+    :type dtype:    dtype
+    :return:        Fock matrices f_pp, f_ph, f_hh
+    :rtype:         jax.Array, jax.Array, jax.Array
+    """
     pnum = len(part)
     hnum = len(hole)
     n_states = pnum + hnum
@@ -81,6 +101,23 @@ def get_fock_matrices(
 
 
 def get_all_interactions(part, hole, mycontact, dtype=None):
+    """
+    This routine takes the relatively small number of two-body matrix elements in mycontact
+    and sorts them into the four-indexed interaction tensors. It also anti-symmetrizes the latter
+    when in and out indices run over the same set of particle/hole indices.
+
+    :param part:        list of particle-space indices
+    :type part:         list[int]
+    :param hole:        list of hole-space indices
+    :type hole:         list[int]
+    :param mycontact:   two-body operator
+    :type mycontact:    TwoBodyOperator
+    :param dtype:       Optional; dtype of the matrix elements, dtype of the values of mycontact if None
+    :type dtype:        dtype
+    :return:            Two body matrices v_pppp, v_ppph, v_pphh, v_phph, v_phhh, v_hhhh; v_pppp and v_ppph
+                        as sparse operators, the others as rank-four tensors
+    :rtype:             TwoBodyOperator, TwoBodyOperator, numpy array, numpy array, numpy array, numpy array
+    """
     part, hole = np.array(part), np.array(hole)
     pnum, hnum = len(part), len(hole)
     nstat = pnum + hnum
@@ -209,6 +246,18 @@ def ccsd_energy(f_ph, v_pphh, t2, t1):
 
 
 def get_ref_energy(no_1b_hh, no_2b_hhhh, w_hhh_hhh=None):
+    """
+    Computes the energy of the reference state from normal ordered interactions
+
+    :param no_1b_hh:    Fock matrix (including contributions from 3NF if w_hhh_hhh is not None)
+    :type no_1b_hh:     jax.Array
+    :param no_2b_hhhh:  normal-ordered TBME including contributions from 3NF if w_hhh_hhh is not None
+    :type no_2b_hhhh:   numpy array
+    :param w_hhh_hhh:   nonzero elements of 3NF or None if not using
+    :type w_hhh_hhh:    ThreeBodyOperator or None
+    :return:            energy of reference state
+    :rtype:             float
+    """
     en = 0.0
     hnum = len(no_1b_hh)
     for i in range(hnum):
@@ -359,6 +408,40 @@ def t2Iter(
     shard_pphh=None,
     shard_phph=None,
 ):
+    """
+    iterating t2, factoring out terms that look like g_i^i and g_a^a
+
+    :param t1:          t^a_i from the previous iteration
+    :type t1:           jax.Array
+    :param t2:          t^{ab}_{ij} from the previous iteration
+    :type t2:           jax.Array
+    :param f_ph:        Fock matrix f_i^a
+    :type f_ph:         jax.Array
+    :param f_hh:        Fock matrix f_i^j
+    :type f_hh:         jax.Array
+    :param f_pp:        Fock matrix f_a^b
+    :type f_pp:         jax.Array
+    :param v_pppp:      nonzero elements of the two body interaction matrix V^{ab}_{cd} as (indices, values),
+                        where indices has shape (4, num_ele)
+    :type v_pppp:       tuple[jax.Array, jax.Array]
+    :param v_phph:      two body interaction matrix V^{ai}_{bj}
+    :type v_phph:       jax.Array
+    :param v_phhh:      two body interaction matrix V^{ai}_{jk}
+    :type v_phhh:       jax.Array
+    :param v_pphh:      two body interaction matrix V^{ab}_{ij}
+    :type v_pphh:       jax.Array
+    :param v_ppph:      nonzero elements of the two body interaction matrix V^{ab}_{ci} as (indices, values),
+                        where indices has shape (4, num_ele)
+    :type v_ppph:       tuple[jax.Array, jax.Array]
+    :param v_hhhh:      two body interaction matrix V^{ij}_{kl}
+    :type v_hhhh:       jax.Array
+    :param shard_pphh:  Optional; sharding constraint on the pphh tensors, None for no constraint
+    :type shard_pphh:   NamedSharding or None
+    :param shard_phph:  Optional; sharding constraint on the phph tensors, None for no constraint
+    :type shard_phph:   NamedSharding or None
+    :return:            updated t_ij^ab
+    :rtype:             jax.Array
+    """
     H2 = v_pphh
 
     H2 = t2_H2_dense_part1(H2, t1, t2, v_pphh, v_phph, v_phhh, v_hhhh, shard_pphh)
@@ -633,6 +716,26 @@ def get_norm_ord_int(
     str_3NF: float = 0,
     dtype=None,
 ):
+    """
+    Takes all the necessary parameters to generate the fock matrices, two and three body interactions to perform CCM
+
+    :param thisL:   number of lattice sites in each direction
+    :type thisL:    int
+    :param holes:   list of holes in the format [x, y, z, tz+0.5, sz+0.5]. To generate these, see :meth:`lattice.makeState`
+    :type holes:    list[list[int]]
+    :param vT1:     strength of T=1 coupling
+    :type vT1:      float
+    :param vS1:     strength of S=1 coupling
+    :type vS1:      float
+    :param str_3NF: Optional; strength of the three-body contact
+    :type str_3NF:  float
+    :param dtype:   Optional; dtype of the two-body matrix elements
+    :type dtype:    dtype
+    :return:        The reference energy and two lists, a list of the three fock matrices in the order [f_pp, f_ph, f_hh],
+                    and all of the two body interactions in the order [v_pppp, v_ppph, v_pphh, v_phph,
+                    v_phhh, v_hhhh], where v_pppp and v_ppph are sparse operators
+    :rtype:         float, list[jax.Array], list[TwoBodyOperator | numpy array]
+    """
     lattice = lat.get_lattice(thisL)
     myTkin = lat.Tkin(lattice, thisL)
     mycontact = lat.contacts(vT1, vS1, lattice, thisL)
@@ -696,6 +799,33 @@ def get_norm_ordered_ham(
     NO2B: bool = True,
     dtype=None,
 ):
+    """
+    Takes all the necessary parameters to generate the fock matrices, two and three body interactions to perform CCM
+
+    :param thisL:     number of lattice sites in each direction
+    :type thisL:      int
+    :param holes:     list of holes in the format [x, y, z, tz+0.5, sz+0.5]. To generate these, see :meth:`lattice.makeState`
+    :type holes:      list[list[int]]
+    :param myTkin:    one-body operator
+    :type myTkin:     OneBodyOperator
+    :param mycontact: two-body operator
+    :type mycontact:  TwoBodyOperator
+    :param my3body:   Optional; three-body operator
+    :type my3body:    ThreeBodyOperator or None
+    :param NO2B:      whether or not to apply the normal-order two-body approximation, i.e., not to return
+                      the three body interactions
+    :type NO2B:       bool
+    :param dtype:     Optional; dtype of the two-body matrix elements
+    :type dtype:      dtype
+    :return:          The reference energy and two lists, a list of the three fock matrices in the order [f_pp, f_ph, f_hh],
+                      and all of the two body interactions in the order [v_pppp, v_ppph, v_pphh, v_phph,
+                      v_phhh, v_hhhh], where v_pppp and v_ppph are sparse operators. If my3body is given and
+                      NO2B = False, a tuple of these three and of all of the three body interactions in the
+                      order (w_ppp_pph, w_ppp_phh, w_pph_pph, w_ppp_hhh, w_pph_phh, w_pph_hhh, w_phh_phh,
+                      w_phh_hhh, w_hhh_hhh)
+    :rtype:           float, list[jax.Array], list[TwoBodyOperator | numpy array]; with three body interactions
+                      tuple[(float, list, list), tuple[ThreeBodyOperator]]
+    """
     hole, part = lat.states2PHSpace(holes, thisL)
     hnum, pnum = len(hole), len(part)
     nstat = pnum + hnum
