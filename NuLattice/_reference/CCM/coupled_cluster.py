@@ -93,7 +93,7 @@ def get_all_interactions(part,hole,mycontact, sparse = False, dtype = None):
     """
     This routine takes the relatively small number of two-body matrix elements in mycontact
     and sorts them into the four-indexed interaction tensors. It also anti-symmetrizes the latter
-    whenin and out indices run over the same set of particle/hole indices.
+    when in and out indices run over the same set of particle/hole indices.
 
     :param part:    list of particle-space indices
     :type part:     list[int]

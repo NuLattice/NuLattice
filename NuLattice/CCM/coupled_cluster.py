@@ -235,6 +235,7 @@ def ccsd_energy(f_ph, v_pphh, t2, t1):
     Notes
     -----
     The energy is calculated as:
+
     - e1: f_{ai} * t_{ai} (Singles contribution)
     - e2: 0.25 * v_{abij} * t_{abij} (Doubles contribution)
     - e3: 0.5 * v_{abij} * t_{ai} * t_{bj} (Singles-coupling contribution)

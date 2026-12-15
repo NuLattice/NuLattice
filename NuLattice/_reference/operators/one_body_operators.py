@@ -70,7 +70,7 @@ def tKin(myL, Nk, a_lat, spin=2, isospin=2, mass=consts.mass):
     
     :param myL:     number of lattice sites in each direction
     :type myL:      int
-    :param Nk:      number of neighbors along each axis to use(1 for nearest-neighbor, 2 for
+    :param Nk:      number of neighbors along each axis to use (1 for nearest-neighbor, 2 for
                     next-to-nearest-neighbor, etc)
     :type Nk:       int
     :param a_lat:   lattice spacing divided by hbar c
@@ -136,7 +136,7 @@ def tKin(myL, Nk, a_lat, spin=2, isospin=2, mass=consts.mass):
 
 def nonLocOp(site, myL, sNL, sz, tz,spin=2,isospin=2):
     """
-    Generates the non-local creation/annihilation operator as definedin equations 3/4
+    Generates the non-local creation/annihilation operator as defined in equations 3/4
     
     :param site:    x,y,z coordinate on the lattice
     :type site:     [int,int,int]

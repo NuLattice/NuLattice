@@ -35,3 +35,13 @@ autodoc_default_options = {
     "show-inheritance": True
 }
 autoclass_content = "both"
+
+# let long function names in the PDF tables break after an underscore, otherwise they are cut off
+latex_elements = {
+    "preamble": r"""
+\AddToHook{env/varwidth/begin}{%
+  \let\origsphinxcode\sphinxcode
+  \renewcommand{\sphinxcode}[1]{\origsphinxcode{\def\_{\textunderscore\penalty9000 }#1}}%
+}
+""",
+}

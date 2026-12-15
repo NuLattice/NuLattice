@@ -121,7 +121,7 @@ def shortRangeV_3body(lattice, myL, sL, sNL, c0, spin = 2, isospin = 2, verbose 
                     at the given sites
     :type sites:    list[int,int,int]
     :return:        A sparse csr_array representing V^{abc}_{ijk} in MeV with the row 
-                    indicies corresponding to a + b * spin*isospin*L^3 and column 
+                    indices corresponding to a + b * spin*isospin*L^3 and column 
                     indices corresponding to i + j * spin*isospin*L^3
     :rtype:         scipy.sparse.csr_array()
     """
@@ -153,7 +153,7 @@ def sparse_to_list_3body(sparse_int, myL, spin=2, isospin=2):
     :type isospin:      int  
     :return:            list of lists [a,b,c,d,e,f,v] where a, b, c, d, e, and f
                         are indices and v is the value for V^abc_def
-    :rtype:             list[[int, int, int, int, int, int float]]
+    :rtype:             list[[int, int, int, int, int, int, float]]
     """
     ret = []
     dim  = myL ** 3 * spin * isospin

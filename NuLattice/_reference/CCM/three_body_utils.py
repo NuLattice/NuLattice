@@ -7,7 +7,7 @@ def get_3NF(part, hole, my3body):
     """
     This routine takes the relatively small number of three-body matrix elements in mycontact
     and sorts them into the four-indexed interaction tensors. It also anti-symmetrizes the latter
-    whenin and out indices run over the same set of particle/hole indices.
+    when in and out indices run over the same set of particle/hole indices.
     The whole thing is a bit tedious but much faster than the function load2bme
 
     :param part:    list of particle-space indices

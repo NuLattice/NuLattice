@@ -27,7 +27,7 @@ def get_many_body_states(basis, num_part, total_tz=None, total_sz=None):
     :type total_sz:   int
     :return:          a dictionary where keys are tuples of single-particle
                       states and values are the indices of that many-body
-                      state; this eerves as a lookup table.
+                      state; this serves as a lookup table.
     :rtype:           dict(tuple(int, int, int, ...): int)
     """
 
@@ -599,7 +599,7 @@ def fill_shift_op(direc, lookup, myL, spin=2, isospin=2):
     :param lookup:    dictionary of few-body states where keys are tuples of one-body
                       states and values are the index of the corresponding few-body basis state
     :type lookup:     dict(tuple(int,int,...): int)
-    :param myL:       number of lattcie sites in each dimension
+    :param myL:       number of lattice sites in each dimension
     :type myL:        int
     :param spin:      number of spin components
     :type spin:       int
@@ -807,7 +807,7 @@ def get_shift_op(direc, lookup, myL, spin=2, isospin=2):
     :param lookup:    dictionary of few-body states where keys are tuples of one-body
                       states and values are the index of the corresponding few-body basis state
     :type lookup:     dict(tuple(int,int,...): int)
-    :param myL:       number of lattcie sites in each dimension
+    :param myL:       number of lattice sites in each dimension
     :type myL:        int
     :param spin:      number of spin components
     :type spin:       int

@@ -1,5 +1,5 @@
 """
-Provides refrences states to be used by the lattice
+Provides reference states to be used by the lattice
 """
 
 def reference_to_holes(ref,basis):
@@ -8,7 +8,7 @@ def reference_to_holes(ref,basis):
     as a tuple
     
     :param ref:   reference state as list of states [lx, ly, lz, tz, sz] where the first three integers
-                  lx, ly, lzx are the lattice site, and the last two integers are the
+                  lx, ly, lz are the lattice site, and the last two integers are the
                   isospin and spin (with values 0, 1 for -1/2, 1/2)   
     :type ref:    list[list[int,int,int,int,int]]
     :param basis: list of basis states in the lattice

@@ -343,15 +343,22 @@ def expand_permutations_kernel(
     """
     JIT-compiled expansion of 3-body permutations with type annotations.
     
-    Args:
-        base_ket: (M, 3) canonical ket indices
-        base_bra: (M, 3) canonical bra indices
-        base_vals: (M,) canonical values
-        kp, bp: Permutation index arrays (e.g., shape (6, 3))
-        ks, bs: Permutation sign arrays (e.g., shape (6,))
-        
-    Returns:
-        A tuple of (final_ket, final_bra, final_vals)
+    :param base_ket:    (M, 3) canonical ket indices
+    :type base_ket:     jax.Array
+    :param base_bra:    (M, 3) canonical bra indices
+    :type base_bra:     jax.Array
+    :param base_vals:   (M,) canonical values
+    :type base_vals:    jax.Array
+    :param kp:          ket permutation index array (e.g., shape (6, 3))
+    :type kp:           jax.Array
+    :param ks:          ket permutation sign array (e.g., shape (6,))
+    :type ks:           jax.Array
+    :param bp:          bra permutation index array (e.g., shape (6, 3))
+    :type bp:           jax.Array
+    :param bs:          bra permutation sign array (e.g., shape (6,))
+    :type bs:           jax.Array
+    :return:            A tuple of (final_ket, final_bra, final_vals)
+    :rtype:             tuple[jax.Array, jax.Array, jax.Array]
     """
     n_perms_k: int = ks.shape[0]
     n_perms_b: int = bs.shape[0]
