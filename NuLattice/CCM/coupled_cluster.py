@@ -463,6 +463,23 @@ def t2Iter(
 
 @jax.jit
 def error_dot(t1_x_next, t1_x, t2_x_next, t2_x, t1_y_next, t1_y, t2_y_next, t2_y):
+    """
+    Compute the overlap of two error vectors for the DIIS matrix.
+
+    The error vector of an iteration is the change of the T1 and T2 amplitudes.
+
+    Parameters
+    ----------
+    t1_x_next, t1_x, t2_x_next, t2_x : jax.Array
+        Amplitudes after and before iteration x; their change enters complex conjugated.
+    t1_y_next, t1_y, t2_y_next, t2_y : jax.Array
+        Amplitudes after and before iteration y.
+
+    Returns
+    -------
+    jax.Array
+        The scalar overlap of the error vectors of iterations x and y.
+    """
     e1x = t1_x_next - t1_x
     e2x = t2_x_next - t2_x
 

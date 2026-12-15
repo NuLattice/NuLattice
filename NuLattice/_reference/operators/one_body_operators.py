@@ -218,7 +218,7 @@ def lattice_one(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -260,7 +260,7 @@ def tau_x(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -294,7 +294,7 @@ def tau_y(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -330,7 +330,7 @@ def tau_z(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -360,7 +360,7 @@ def spin_x(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -394,7 +394,7 @@ def spin_y(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -428,7 +428,7 @@ def spin_z(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -566,7 +566,7 @@ def p_x(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -602,7 +602,7 @@ def p_y(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int    
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -639,7 +639,7 @@ def p_z(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int    
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 

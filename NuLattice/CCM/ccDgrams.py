@@ -42,6 +42,21 @@ def add_AB_IJ(target, val):
 
 
 def cond_sharding_constraint(tensor, shard):
+    """
+    Apply a sharding constraint to a tensor if one is given.
+
+    Parameters
+    ----------
+    tensor : jax.Array
+        Tensor to be constrained.
+    shard : NamedSharding or None
+        Sharding constraint, or None to return the tensor as it is.
+
+    Returns
+    -------
+    jax.Array
+        The tensor with the sharding constraint applied.
+    """
     if shard is not None:
         return with_sharding_constraint(tensor, shard)
     return tensor

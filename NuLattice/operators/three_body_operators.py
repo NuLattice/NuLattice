@@ -109,6 +109,8 @@ def shortRangeV_3body(lattice, myL, sL, sNL, c0, spin = 2, isospin = 2, verbose 
     :type isospin:  int  
     :param verbose: Optional; whether or not to print progress during calculation
     :type verbose:  bool
+    :param min_val: Optional; minimum magnitude of a value to be saved in the operator
+    :type min_val:  float
     :param max_mem: Optional; maximum memory for all of the temporary float arrays to take
                     up before compressing into a sparse format. If set to 0, it will completely
                     fill the array before compressing. NOTE: this utilizes a multiprocess to
