@@ -122,8 +122,8 @@ def site2index(site, myL):
     given a site list [i,j,k] this function returns the index of that state in the list 
     returned by get_lattice
     
-    :param state:   the list [i,j,k]
-    :type state:    list[(int, int, int)]
+    :param site:    the list [i,j,k]
+    :type site:     list[(int, int, int)]
     :param myL:     number of lattice sites in each direction
     :type myL:      int    
     :return:        index as an integer
@@ -330,7 +330,7 @@ def NNNcontact(v3NF, lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:    list of tuples [i1, i2, i3, j1, j2, j3, value] where i1, i2, i3
@@ -386,7 +386,7 @@ def p_x(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -422,7 +422,7 @@ def p_y(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int    
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 
@@ -459,7 +459,7 @@ def p_z(lattice, myL, spin=2, isospin=2):
     :param myL:         number of lattice sites in each direction
     :type myL:          int
     :param spin:        Optional; number of spin degrees of freedom
-    :type spinL:        int
+    :type spin:         int
     :param isospin:     Optional; number of isospin degrees of freedom
     :type isospin:      int    
     :return:            list of tuples [i, j, value] where i and j are indices in the single-particle 

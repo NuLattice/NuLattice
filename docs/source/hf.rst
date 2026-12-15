@@ -5,3 +5,4 @@ Hartree Fock
     :toctree: Hartree Fock
     
     HF.hartree_fock
+    HF.davidson

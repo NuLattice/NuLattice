@@ -633,7 +633,7 @@ def _list_hermiticity_error(indices, values, nbody):
     :type values:   array-like of shape (num_ele,)
     :param nbody:   number of bra (and ket) indices
     :type nbody:    int
-    :return:        max |O(bra,ket) - conj O(ket,bra)| / max(1, max |O|)
+    :return:        ``max |O(bra,ket) - conj O(ket,bra)| / max(1, max |O|)``
     :rtype:         float
     """
     idx = np.asarray(indices).astype(np.int64)
@@ -677,7 +677,7 @@ def _matrix_hermiticity_error(matrix, block=1024):
     :type matrix:  array-like of shape (n, n)
     :param block:  number of rows compared at a time
     :type block:   int
-    :return:       max |M - M^dagger| / max(1, max |M|)
+    :return:       ``max |M - M^dagger| / max(1, max |M|)``
     :rtype:        float
     """
     m = np.asarray(matrix)

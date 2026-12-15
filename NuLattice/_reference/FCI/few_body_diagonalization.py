@@ -27,7 +27,7 @@ def get_many_body_states(basis, num_part, total_tz=None, total_sz=None):
     :type total_sz:   int
     :return:          a dictionary where keys are tuples of single-particle
                       states and values are the indices of that many-body
-                      state; this eerves as a lookup table.
+                      state; this serves as a lookup table.
     :rtype:           dict(tuple(int, int, int, ...): int)
     """
 
@@ -121,7 +121,7 @@ def fill_1b_op_in_2b_basis(lookup, operator, nstat):
     :type lookup:     dict(tuple(int,int): int)
     :param operator:  one-body operator as list of [row, col, value]
     :type operator:   list[list[int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          operator matrix elements as three lists op_dat, op_row, op_col
     :rtype:           list[float], list[int], list[int]
@@ -202,7 +202,7 @@ def fill_1b_op_in_3b_basis(lookup,operator,nstat):
     :param operator:  one-body operator as list of [p, q, value] where p, q
                       are one-body states 
     :type operator:   list[list[int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          operator matrix elements as three lists op_dat, op_row, op_col
     :rtype:           list[float], list[int], list[int]
@@ -265,7 +265,7 @@ def fill_2b_op_in_3b_basis(lookup,operator,nstat):
     :param operator:  two-body operator as list of [p, q, r, s, value] where p, q, r, s
                       are one-body states 
     :type operator:   list[list[int,int,int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          operator matrix elements as three lists op_dat, op_row, op_col
     :rtype:           list[float], list[int], list[int]    
@@ -359,7 +359,7 @@ def fill_1b_op_in_4b_basis(lookup,operator,nstat):
     :param operator:  one-body operator as list of [p, q, value] where p, q
                       are one-body states 
     :type operator:   list[list[int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          operator matrix elements as three lists op_dat, op_row, op_col
     :rtype:           list[float], list[int], list[int]
@@ -430,7 +430,7 @@ def fill_2b_op_in_4b_basis(lookup,operator,nstat):
     :param operator:  two-body operator as list of [p, q, r, s, value] where p, q, r, s
                       are one-body states 
     :type operator:   list[list[int,int,int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          operator matrix elements as three lists op_dat, op_row, op_col
     :rtype:           list[float], list[int], list[int]    
@@ -511,7 +511,7 @@ def fill_3b_op_in_4b_basis(lookup,operator,nstat):
     :param operator:  three-body operator as list of [p, q, r, s, u, v, value] where p, q, r, s,
                       u, v are one-body states 
     :type operator:   list[list[int,int,int,int,int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          operator matrix elements as three lists op_dat, op_row, op_col
     :rtype:           list[float], list[int], list[int]    
@@ -572,8 +572,8 @@ def num_permutations(my_list):
     """
     returns the number of permutations needed to bring a list into order
 
-    :param mylist:  a list of integers
-    :type mylist:   list[int]
+    :param my_list: a list of integers
+    :type my_list:  list[int]
     :return:        number of permutations needed to bring a list into order
     :rtype:         int
     """
@@ -599,7 +599,7 @@ def fill_shift_op(direc, lookup, myL, spin=2, isospin=2):
     :param lookup:    dictionary of few-body states where keys are tuples of one-body
                       states and values are the index of the corresponding few-body basis state
     :type lookup:     dict(tuple(int,int,...): int)
-    :param myL:       number of lattcie sites in each dimension
+    :param myL:       number of lattice sites in each dimension
     :type myL:        int
     :param spin:      number of spin components
     :type spin:       int
@@ -651,7 +651,7 @@ def get_csr_1b_op_in_2b_basis(lookup,operator,nstat):
     :type lookup:     dict(tuple(int,int): int)
     :param operator:  one-body operator as list of [p, q, value] where p, q, are one-body states 
     :type operator:   list[list[int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          csr matrix of the operator
     :rtype:           scipy.sparse.csr_matrix
@@ -689,7 +689,7 @@ def get_csr_1b_op_in_3b_basis(lookup,operator,nstat):
     :type lookup:     dict(tuple(int,int,int): int)
     :param operator:  one-body operator as list of [p, q, value] where p, q, are one-body states 
     :type operator:   list[list[int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          csr matrix of the operator
     :rtype:           scipy.sparse.csr_matrix
@@ -709,7 +709,7 @@ def get_csr_2b_op_in_3b_basis(lookup,operator,nstat):
     :type lookup:     dict(tuple(int,int,int): int)
     :param operator:  two-body operator as list of [p,q,r,s,value] where p,q,r,s are one-body states 
     :type operator:   list[list[int,int,int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          csr matrix of the operator
     :rtype:           scipy.sparse.csr_matrix
@@ -747,7 +747,7 @@ def get_csr_1b_op_in_4b_basis(lookup,operator,nstat):
     :type lookup:     dict(tuple(int,int,int,int): int)
     :param operator:  one-body operator as list of [p,q,value] where p,q are one-body states 
     :type operator:   list[list[int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          csr matrix of the operator
     :rtype:           scipy.sparse.csr_matrix
@@ -767,7 +767,7 @@ def get_csr_2b_op_in_4b_basis(lookup,operator,nstat):
     :type lookup:     dict(tuple(int,int,int,int): int)
     :param operator:  two-body operator as list of [p,q,r,s,value] where p,q,r,s are one-body states 
     :type operator:   list[list[int,int,int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          csr matrix of the operator
     :rtype:           scipy.sparse.csr_matrix
@@ -787,7 +787,7 @@ def get_csr_3b_op_in_4b_basis(lookup,operator,nstat):
     :type lookup:     dict(tuple(int,int,int,int): int)
     :param operator:  two-body operator as list of [p,q,r,s,u,v,value] where p,q,r,s,u,v are one-body states 
     :type operator:   list[list[int,int,int,int,int,int,float]]
-    :param nstast:    number of single-particle states
+    :param nstat:     number of single-particle states
     :type nstat:      int
     :return:          csr matrix of the operator
     :rtype:           scipy.sparse.csr_matrix
@@ -807,7 +807,7 @@ def get_shift_op(direc, lookup, myL, spin=2, isospin=2):
     :param lookup:    dictionary of few-body states where keys are tuples of one-body
                       states and values are the index of the corresponding few-body basis state
     :type lookup:     dict(tuple(int,int,...): int)
-    :param myL:       number of lattcie sites in each dimension
+    :param myL:       number of lattice sites in each dimension
     :type myL:        int
     :param spin:      number of spin components
     :type spin:       int

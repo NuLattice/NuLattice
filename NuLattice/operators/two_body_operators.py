@@ -21,7 +21,7 @@ import NuLattice.operators.one_body_operators as ob_ops
 
 def rho_mult_NO(rho_1, rho_2, mult, max_mem = 0):
     """
-    Multiplies the given density operators normal orders the product
+    Multiplies the given density operators and normal orders the product
     
     :param rho_1:   Array of first density operator
     :type rho_1:    scipy.sparse.coo_array
@@ -33,7 +33,7 @@ def rho_mult_NO(rho_1, rho_2, mult, max_mem = 0):
                     to get to before compressing into a sparse format.
                     If left as 0, no limit to the memory will be set
     :type max_mem:  int
-    :returns:       The density operators multilpied and normal ordered,
+    :returns:       The density operators multiplied and normal ordered,
                     for V^{ij}_{kl}, it only stores i<j and k<l
     :rtype:         scipy.sparse.csr_array
     """
@@ -98,7 +98,7 @@ def shortRangeV_2body(lattice, myL, sL, sNL, c0, op1b = None, spin = 2, isospin 
                     at the given sites
     :type sites:    list[int,int,int]
     :return:        A sparse csr_array representing V^{ab}_{ij} in MeV, 
-                    for dim=spin*isospin*L^3, the row indicies correspond
+                    for dim=spin*isospin*L^3, the row indices correspond
                     to a + b * dim and column indices correspond to i + j * dim
     :rtype:         scipy.sparse.csr_array()
     """
@@ -175,7 +175,7 @@ def onePionEx(myL, bpi, a_lat, lattice, verbose = False, mult = 1,g_A=consts.g_A
                     before compressing it into a scipy.sparse array
     :type max_mem:  float
     :return:        A sparse csr_array representing V^{ab}_{ij} in MeV with the 
-                    row indicies corresponding to a + b * 4*L^3 and 
+                    row indices corresponding to a + b * 4*L^3 and 
                     column indices corresponding to i + j * 4*L^3
     :rtype:         scipy.sparse.csr_array()
     """
